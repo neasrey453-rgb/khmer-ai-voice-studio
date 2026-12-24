@@ -10,7 +10,6 @@ BT="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
 ANDROID_JAR="$ANDROID_HOME/platforms/$PLATFORM/android.jar"
 
 SRC_DIR="$ROOT_DIR/android/src/main"
-WEB_DIR="$ROOT_DIR/web"
 OUT_DIR="$ROOT_DIR/dist"
 WORK_DIR="$ROOT_DIR/build"
 
@@ -26,8 +25,11 @@ KEY_PASS="${KEY_PASS:-khmer123456}"
 rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR/gen" "$WORK_DIR/classes" "$WORK_DIR/dex" "$WORK_DIR/assets/web" "$OUT_DIR"
 
-echo "==> Copying web bundle into APK assets..."
-cp -r "$WEB_DIR"/* "$WORK_DIR/assets/web/"
+echo "==> Copying root web bundle (index.html + tailwindcss.min.js) into APK assets..."
+cp "$ROOT_DIR/index.html" "$WORK_DIR/assets/web/index.html"
+if [ -f "$ROOT_DIR/tailwindcss.min.js" ]; then
+  cp "$ROOT_DIR/tailwindcss.min.js" "$WORK_DIR/assets/web/tailwindcss.min.js"
+fi
 
 echo "==> Preparing Android resources..."
 cp -r "$SRC_DIR/res" "$WORK_DIR/res"
@@ -100,14 +102,14 @@ echo "==> Verifying APK signature..."
 "$BT/apksigner" verify --print-certs "$OUT_DIR/$APK_NAME"
 
 echo "==> Generating version.json manifest..."
-WEB_HASH="$(sha256sum "$WEB_DIR/index.html" | awk '{print $1}')"
+WEB_HASH="$(sha256sum "$ROOT_DIR/index.html" | awk '{print $1}')"
 cat > "$OUT_DIR/version.json" << EOF
 {
   "versionCode": $VERSION_CODE,
   "versionName": "$VERSION_NAME",
   "webHash": "$WEB_HASH",
-  "webUrl": "${WEB_URL:-}",
-  "apkUrl": "${APK_URL:-}",
+  "webUrl": "${WEB_URL:-https://raw.githubusercontent.com/neasrey453-rgb/khmer-ai-voice-studio/main/index.html}",
+  "apkUrl": "${APK_URL:-https://github.com/neasrey453-rgb/khmer-ai-voice-studio/releases/latest/download/khmer-ai-tts-studio.apk}",
   "notes": "${RELEASE_NOTES:-Khmer AI TTS Studio v$VERSION_NAME}"
 }
 EOF
