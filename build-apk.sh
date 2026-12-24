@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
+BUILD_TOOLS="${BUILD_TOOLS:-35.0.0}"
+PLATFORM="${PLATFORM:-android-35}"
+
+BT="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+ANDROID_JAR="$ANDROID_HOME/platforms/$PLATFORM/android.jar"
+
+SRC_DIR="$ROOT_DIR/android/src/main"
+WEB_DIR="$ROOT_DIR/web"
+OUT_DIR="$ROOT_DIR/dist"
+WORK_DIR="$ROOT_DIR/build"
+
+VERSION_CODE="${VERSION_CODE:-1}"
+VERSION_NAME="${VERSION_NAME:-1.0.0}"
+APK_NAME="${APK_NAME:-khmer-ai-tts-studio.apk}"
+
+KEYSTORE_PATH="${KEYSTORE_PATH:-$ROOT_DIR/android/keystore/release.jks}"
+KEYSTORE_PASS="${KEYSTORE_PASS:-khmer123456}"
+KEY_ALIAS="${KEY_ALIAS:-khmer_tts}"
+KEY_PASS="${KEY_PASS:-khmer123456}"
+
+rm -rf "$WORK_DIR"
+mkdir -p "$WORK_DIR/gen" "$WORK_DIR/classes" "$WORK_DIR/dex" "$WORK_DIR/assets/web" "$OUT_DIR"
+
+echo "==> Copying web bundle into APK assets..."
+cp -r "$WEB_DIR"/* "$WORK_DIR/assets/web/"
+
+echo "==> Compiling Android resources with aapt2..."
+"$BT/aapt2" compile --dir "$SRC_DIR/res" -o "$WORK_DIR/res.zip"
+
+echo "==> Linking resources and generating R.java..."
+"$BT/aapt2" link \
+  -o "$WORK_DIR/app-unsigned.apk" \
+  -I "$ANDROID_JAR" \
+  --manifest "$SRC_DIR/AndroidManifest.xml" \
+  --version-code "$VERSION_CODE" \
+  --version-name "$VERSION_NAME" \
+  --java "$WORK_DIR/gen" \
+  -A "$WORK_DIR/assets" \
+  "$WORK_DIR/res.zip"
+
+echo "==> Compiling Java sources (target Java 11 bytecode)..."
+mapfile -t JAVA_FILES < <(find "$SRC_DIR/java" "$WORK_DIR/gen" -name "*.java")
+javac --release 11 \
+  -classpath "$ANDROID_JAR" \
+  -d "$WORK_DIR/classes" \
+  "${JAVA_FILES[@]}"
+
+echo "==> Converting bytecode to classes.dex with d8..."
+mapfile -t CLASS_FILES < <(find "$WORK_DIR/classes" -name "*.class")
+"$BT/d8" \
+  --lib "$ANDROID_JAR" \
+  --output "$WORK_DIR/dex" \
+  --min-api 24 \
+  "${CLASS_FILES[@]}"
+
+echo "==> Adding classes.dex to APK..."
+(cd "$WORK_DIR/dex" && zip -q "$WORK_DIR/app-unsigned.apk" classes.dex)
+
+echo "==> Aligning APK with zipalign..."
+"$BT/zipalign" -f -p 4 "$WORK_DIR/app-unsigned.apk" "$WORK_DIR/app-aligned.apk"
+
+echo "==> Signing APK with apksigner..."
+if [ ! -f "$KEYSTORE_PATH" ]; then
+  mkdir -p "$(dirname "$KEYSTORE_PATH")"
+  keytool -genkeypair -noprompt \
+    -keystore "$KEYSTORE_PATH" \
+    -alias "$KEY_ALIAS" \
+    -keyalg RSA -keysize 2048 -validity 10000 \
+    -storepass "$KEYSTORE_PASS" -keypass "$KEY_PASS" \
+    -dname "CN=Khmer AI TTS Studio, OU=App, O=KhmerAI, L=Phnom Penh, S=PP, C=KH"
+fi
+
+"$BT/apksigner" sign \
+  --ks "$KEYSTORE_PATH" \
+  --ks-key-alias "$KEY_ALIAS" \
+  --ks-pass "pass:$KEYSTORE_PASS" \
+  --key-pass "pass:$KEY_PASS" \
+  --out "$OUT_DIR/$APK_NAME" \
+  "$WORK_DIR/app-aligned.apk"
+
+echo "==> Verifying APK signature..."
+"$BT/apksigner" verify --print-certs "$OUT_DIR/$APK_NAME"
+
+echo "==> Generating version.json manifest..."
+WEB_HASH="$(sha256sum "$WEB_DIR/index.html" | awk '{print $1}')"
+cat > "$OUT_DIR/version.json" << EOF
+{
+  "versionCode": $VERSION_CODE,
+  "versionName": "$VERSION_NAME",
+  "webHash": "$WEB_HASH",
+  "webUrl": "${WEB_URL:-}",
+  "apkUrl": "${APK_URL:-}",
+  "notes": "${RELEASE_NOTES:-Khmer AI TTS Studio v$VERSION_NAME}"
+}
+EOF
+
+echo "==> DONE: $OUT_DIR/$APK_NAME"
+ls -lh "$OUT_DIR/$APK_NAME" "$OUT_DIR/version.json"
