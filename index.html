@@ -457,8 +457,8 @@
             រក្សាទុក URL
           </button>
           <button id="btnCheckUpdate" type="button"
-            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
-            ពិនិត្យ Update ឥឡូវ
+            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+            ↻ Update Now (ពិនិត្យ & អាប់ដេត)
           </button>
           <button id="btnRestoreBundled" type="button"
             class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--warning)] text-xs text-[var(--muted-foreground)] cursor-pointer whitespace-nowrap km-text">
@@ -510,6 +510,21 @@
       </details>
     </section>
 
+  </div>
+
+  <!-- Fixed Bottom Update Now Bar -->
+  <div id="bottomUpdateBar" class="fixed bottom-3 inset-x-0 z-40 flex justify-center px-3 pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] pl-3.5 pr-1.5 py-1.5 shadow-lg">
+      <span id="bottomVersionLabel" class="text-xs font-mono text-[var(--muted-foreground)] whitespace-nowrap">v1.0.2</span>
+      <button id="btnBottomUpdateNow" type="button"
+        class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap transition active:scale-95">
+        <svg id="updateNowIcon" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <polyline points="21 3 21 9 15 9" />
+        </svg>
+        <span id="updateNowLabel">Update Now</span>
+      </button>
+    </div>
   </div>
 
   <script>
@@ -2002,7 +2017,17 @@
         return origCopyText(str, okMsg);
       };
 
+      function setUpdateSpin(busy) {
+        const icon = $('updateNowIcon');
+        const label = $('updateNowLabel');
+        const btn = $('btnBottomUpdateNow');
+        if (icon) icon.classList.toggle('spin-anim', busy);
+        if (label) label.textContent = busy ? 'Updating...' : 'Update Now';
+        if (btn) btn.disabled = busy;
+      }
+
       window.onOtaStatus = function (msg, level) {
+        setUpdateSpin(false);
         const el = $('otaStatusText');
         if (el) el.textContent = msg;
         if (level === 'success' || level === 'error' || level === 'warning') {
@@ -2010,16 +2035,67 @@
         }
       };
 
+      async function triggerUpdateNow() {
+        const urlEl = $('updateUrlInput');
+        const toggleEl = $('autoUpdateToggle');
+        const statusEl = $('otaStatusText');
+        setUpdateSpin(true);
+
+        if (window.AndroidBridge) {
+          const u = (urlEl && urlEl.value.trim()) || '';
+          if (u) {
+            window.AndroidBridge.saveUpdateConfig(u, toggleEl ? toggleEl.checked : true);
+          }
+          if (statusEl) statusEl.textContent = 'កំពុងពិនិត្យ Update...';
+          window.AndroidBridge.checkForUpdates(true);
+          // Safety reset in case native dialog opens without calling onOtaStatus
+          setTimeout(() => setUpdateSpin(false), 12000);
+          return;
+        }
+
+        // Web / GitHub Pages mode: check version.json and hard-refresh
+        try {
+          if (statusEl) statusEl.textContent = 'កំពុងពិនិត្យ Update (Web)...';
+          const res = await fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const v = await res.json();
+          const bLabel = $('bottomVersionLabel');
+          if (bLabel && v.versionName) bLabel.textContent = 'v' + v.versionName;
+          const prevHash = storage.get('km_web_seen_hash', '');
+          if (v.webHash && v.webHash !== prevHash) {
+            storage.set('km_web_seen_hash', v.webHash);
+            showStatus('រកឃើញ Update ថ្មី! កំពុងផ្ទុកឡើងវិញ...', 'success');
+            setTimeout(() => {
+              const u = new URL(location.href);
+              u.searchParams.set('v', v.webHash.slice(0, 8));
+              location.replace(u.toString());
+            }, 600);
+            return;
+          }
+          showStatus(`កំណែរបស់អ្នកថ្មីបំផុតរួចហើយ (v${v.versionName || 'latest'})`, 'success');
+          if (statusEl) statusEl.textContent = `Web Up-to-date · Hash: ${(v.webHash || '').slice(0, 10)}`;
+        } catch (err) {
+          showStatus('មិនអាចពិនិត្យ Update បានទេ៖ ' + err.message, 'error');
+        } finally {
+          setUpdateSpin(false);
+        }
+      }
+
       function initOtaControls() {
         const urlEl = $('updateUrlInput');
         const toggleEl = $('autoUpdateToggle');
         const badgeEl = $('appVersionBadge');
+        const bLabel = $('bottomVersionLabel');
         const statusEl = $('otaStatusText');
+        const bottomBtn = $('btnBottomUpdateNow');
+
+        if (bottomBtn) bottomBtn.addEventListener('click', triggerUpdateNow);
 
         if (window.AndroidBridge) {
           try {
             const info = JSON.parse(window.AndroidBridge.getAppInfo());
             badgeEl.textContent = `v${info.versionName} (#${info.versionCode})`;
+            if (bLabel) bLabel.textContent = `v${info.versionName}`;
             urlEl.value = info.updateUrl || '';
             toggleEl.checked = !!info.autoUpdate;
             statusEl.textContent = info.webSource === 'ota'
@@ -2035,20 +2111,16 @@
           toggleEl.addEventListener('change', () => {
             window.AndroidBridge.saveUpdateConfig(urlEl.value.trim(), toggleEl.checked);
           });
-          $('btnCheckUpdate').addEventListener('click', () => {
-            const u = urlEl.value.trim();
-            if (!u) return showStatus('សូមបញ្ចូល Update URL ជាមុនសិន។', 'warning');
-            window.AndroidBridge.saveUpdateConfig(u, toggleEl.checked);
-            statusEl.textContent = 'កំពុងពិនិត្យ Update...';
-            window.AndroidBridge.checkForUpdates(true);
-          });
+          $('btnCheckUpdate').addEventListener('click', triggerUpdateNow);
           $('btnRestoreBundled').addEventListener('click', () => {
             window.AndroidBridge.restoreBundledWeb();
           });
         } else {
           badgeEl.textContent = 'Web Mode';
-          statusEl.textContent = 'ដំណើរការក្នុង Browser — ពេលដំឡើងជា APK ផ្នែកនេះនឹង Auto-Update កូដ និង APK ដោយស្វ័យប្រវត្តិ។';
-          ['btnSaveUpdateUrl', 'btnCheckUpdate', 'btnRestoreBundled'].forEach(id => {
+          if (bLabel) bLabel.textContent = 'Web';
+          statusEl.textContent = 'ដំណើរការក្នុង Browser — ចុច Update Now ដើម្បីពិនិត្យកំណែថ្មីពី GitHub។';
+          $('btnCheckUpdate').addEventListener('click', triggerUpdateNow);
+          ['btnSaveUpdateUrl', 'btnRestoreBundled'].forEach(id => {
             const b = $(id);
             if (b) b.addEventListener('click', () => showStatus('មុខងារនេះដំណើរការនៅក្នុងកម្មវិធី Android APK។', 'info'));
           });
