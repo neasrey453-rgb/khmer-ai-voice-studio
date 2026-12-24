@@ -2961,6 +2961,17 @@
         return { wavBytes: wrapPcmToWav(new Uint8Array(out.buffer), sr, 1, 16), durationSec: total / sr };
       }
 
+      function extractRetryIn(msg) {
+        const m = String(msg || '').match(/retry in\s+([0-9hms.\s]+?)(?:\s+or|\.\s|$)/i);
+        return m ? m[1].trim() : '';
+      }
+
+      function getAltSrtModel(current) {
+        return current === 'gemini-3.8-flash-tts'
+          ? 'gemini-3.8-flash-lite-tts'
+          : 'gemini-3.8-flash-tts';
+      }
+
       async function runSrtOneCall() {
         if (srtState.running) return;
         if (!srtState.cues.length) parseSrtFromInput(false);
@@ -2974,7 +2985,8 @@
 
         const voice = resolveSafeVoice($('srtVoiceSelect').value);
         const style = $('srtStyleInput').value.trim();
-        const srtModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
+        let activeModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
+        let switchedFrom = '';
         const chunks = buildOneCallSrtChunks(srtState.cues, 7000);
         const startedAt = performance.now();
         const elapsedSec = () => ((performance.now() - startedAt) / 1000).toFixed(1);
@@ -2992,8 +3004,21 @@
             if (chunks.length > 1) {
               setSrtProgress(Math.round((i / chunks.length) * 90) + 5, `កំពុងបង្កើតផ្នែក ${i + 1}/${chunks.length} · ${elapsedSec()}s`);
             }
-            const wav = await callSingleTtsSilent(chunks[i], voice, style, srtModel);
-            wavs.push(wav);
+            try {
+              const wav = await callSingleTtsSilent(chunks[i], voice, style, activeModel);
+              wavs.push(wav);
+            } catch (chunkErr) {
+              if (chunkErr.isDailyQuota && !switchedFrom) {
+                const altModel = getAltSrtModel(activeModel);
+                switchedFrom = activeModel;
+                activeModel = altModel;
+                setSrtProgress(25, `${switchedFrom} អស់ Quota — កំពុងប្តូរទៅ ${altModel} ស្វ័យប្រវត្តិ...`);
+                const wav = await callSingleTtsSilent(chunks[i], voice, style, activeModel);
+                wavs.push(wav);
+              } else {
+                throw chunkErr;
+              }
+            }
           }
           setSrtProgress(96, 'កំពុងរៀបចំឯកសារ WAV...');
           const merged = concatWavList(wavs, 250);
@@ -3001,7 +3026,7 @@
           await presentAudio(
             merged.wavBytes,
             `SRT 1-Call (${srtState.cues.length} ឃ្លា)`,
-            `${voice} · ${srtModel} · ${chunks.length} call(s) · ${took}s`,
+            `${voice} · ${activeModel} · ${chunks.length} call(s) · ${took}s`,
             `khmer-srt-1call-${Date.now()}.wav`,
             'srt'
           );
@@ -3010,12 +3035,17 @@
             title: `SRT 1-Call (${srtState.cues.length} ឃ្លា)`,
             text: srtState.cues.map(c => c.text).join(' | ').slice(0, 300),
             style,
-            model: srtModel,
+            model: activeModel,
             voice,
             duration: formatDuration(merged.durationSec)
           }, merged.wavBytes);
           setSrtProgress(100, `រួចរាល់ 1-Call! ${srtState.cues.length} ឃ្លា · ${took}s (${chunks.length} call)`);
-          showStatus(`បង្កើត 1-Call ជោគជ័យ! (${chunks.length} Request · ${took}s · ${formatDuration(merged.durationSec)})`, 'success');
+          showStatus(
+            switchedFrom
+              ? `${switchedFrom} អស់ Quota — បានប្តូរទៅ ${activeModel} ស្វ័យប្រវត្តិ & ជោគជ័យ! (${took}s)`
+              : `បង្កើត 1-Call ជោគជ័យ! (${chunks.length} Request · ${took}s · ${formatDuration(merged.durationSec)})`,
+            'success'
+          );
           els.audioPlayer.play().catch(() => {});
         } catch (err) {
           const msg = err.message || String(err);
@@ -3024,7 +3054,12 @@
             els.sandboxNotice.classList.remove('hidden');
           }
           if (err.isDailyQuota) {
-            showStatus(`អស់ Quota ប្រចាំថ្ងៃសម្រាប់ ${srtModel} ហើយ! សាកប្តូរទៅ Model ផ្សេង (Flash TTS) ឬបើក Paid Billing។`, 'error');
+            const retryIn = extractRetryIn(msg);
+            const waitNote = retryIn ? ` (សាកម្តងទៀតក្នុង ${retryIn})` : '';
+            const modelsNote = switchedFrom
+              ? `ទាំង ${switchedFrom} និង ${activeModel}`
+              : activeModel;
+            showStatus(`អស់ Quota ប្រចាំថ្ងៃសម្រាប់ ${modelsNote} ហើយ${waitNote}។ សូមប្តូរ API Key ផ្សេង ឬបើក Paid Billing លើ Google AI Studio។`, 'error');
           } else {
             showStatus('កំហុស 1-Call៖ ' + msg, 'error');
           }
