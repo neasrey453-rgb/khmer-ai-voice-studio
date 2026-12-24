@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="km" data-standalone="true">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ស្ទូឌីយោសម្លេងខ្មែរ AI — Google AI Studio TTS</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      line-height: 1.55;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .km-text { line-height: 1.65; }
+    .tab-btn { outline: none; }
+    .tab-btn:focus-visible {
+      box-shadow: 0 0 0 2px var(--primary);
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .chip-active {
+      background: var(--primary) !important;
+      color: var(--primary-foreground) !important;
+      border-color: var(--primary) !important;
+    }
+    .voice-card {
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .voice-card:active { transform: scale(0.98); }
+    .voice-selected {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulseBar {
+      0%, 100% { transform: scaleY(0.35); opacity: 0.65; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+    .eq-bar {
+      width: 3px;
+      height: 18px;
+      border-radius: 99px;
+      background: var(--primary-foreground);
+      animation: pulseBar 0.9s ease-in-out infinite;
+    }
+    .eq-bar:nth-child(2) { animation-delay: 0.15s; }
+    .eq-bar:nth-child(3) { animation-delay: 0.3s; }
+    .eq-bar:nth-child(4) { animation-delay: 0.45s; }
+    audio { width: 100%; height: 40px; }
+  </style>
+  <style id="standalone-theme">
+    :root {
+      color-scheme: light dark;
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --placeholder: #94a3b8;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --foreground: #f1f5f9;
+        --card: #131c31;
+        --card-border: #1e293b;
+        --border: #334155;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --secondary-foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --placeholder: #64748b;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #f87171;
+      }
+    }
+    body {
+      font-family: "Noto Sans Khmer", "Khmer OS Battambang", "Khmer Sangam MN", system-ui, -apple-system, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-3xl mx-auto px-3 sm:px-5 py-4 pb-24 space-y-4">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div class="min-w-0">
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight truncate km-text">
+          ស្ទូឌីយោសម្លេងខ្មែរ AI
+        </h1>
+        <p class="text-xs text-[var(--muted-foreground)] truncate km-text">
+          Google AI Studio · 30+ សម្លេង (ប្រុស/ស្រី) · គ្រប់ Gemini TTS Model
+        </p>
+      </div>
+      <button id="btnOpenSettings" type="button"
+        class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer transition">
+        <span id="keyStatusDot" class="w-2 h-2 rounded-full bg-[var(--warning)]"></span>
+        <span>API Key</span>
+      </button>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist">
+      <button type="button" role="tab" data-tab="studio" aria-selected="true"
+        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
+        បង្កើតសម្លេង
+      </button>
+      <button type="button" role="tab" data-tab="dialogue" aria-selected="false"
+        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
+        សន្ទនា ២ នាក់
+      </button>
+      <button type="button" role="tab" data-tab="voices" aria-selected="false"
+        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
+        បណ្ណាល័យសម្លេង
+      </button>
+      <button type="button" role="tab" data-tab="history" aria-selected="false"
+        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
+        ប្រវត្តិ (<span id="historyCount">0</span>)
+      </button>
+      <button type="button" role="tab" data-tab="settings" aria-selected="false"
+        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
+        កំណត់ & Model
+      </button>
+    </nav>
+
+    <!-- Subtle Preview Notice (shown inside sandboxed iframe) -->
+    <div id="sandboxNotice" class="hidden rounded-2xl border border-[var(--warning)] bg-[var(--card)] px-3.5 py-3 text-xs space-y-2.5 km-text">
+      <div class="text-[var(--muted-foreground)]">
+        <strong class="text-[var(--foreground)]">ចំណាំ៖</strong> ផ្ទាំង Preview ក្នុងកម្មវិធីនេះបិទការតភ្ជាប់ API ទៅក្រៅ (CSP) ដូច្នេះការហៅ Google API នឹងចេញ <code class="font-mono text-[var(--error)]">Failed to fetch</code>។ ដើម្បីបង្កើតសម្លេងពិត សូមទាញយកឯកសារ HTML ហើយបើកក្នុង <strong>Chrome</strong> ផ្ទាល់ (ឬដំឡើង APK លើ Android)។
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="btnNoticeExport" type="button"
+          class="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+          ទាញយក .html
+        </button>
+        <button id="btnNoticeCopyHtml" type="button"
+          class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+          ចម្លងកូដ HTML
+        </button>
+        <button id="btnNoticeTestPlayer" type="button"
+          class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+          សាកល្បង Player
+        </button>
+      </div>
+    </div>
+
+    <!-- Alert / Status Banner -->
+    <div id="statusBanner" class="hidden rounded-xl border px-3.5 py-2.5 text-xs km-text"></div>
+
+    <!-- TAB 1: SINGLE SPEAKER STUDIO -->
+    <section id="tab-studio" class="space-y-4">
+      <!-- Quick Model & Selected Voice Bar -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="modelSelect" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">
+              ជ្រើសរើស Model
+            </label>
+            <select id="modelSelect"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]">
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label class="block text-xs font-medium text-[var(--muted-foreground)] km-text">
+              សម្លេងដែលបានជ្រើសរើស
+            </label>
+            <button id="btnPickVoice" type="button"
+              class="w-full flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2.5 text-xs text-left hover:border-[var(--primary)] cursor-pointer transition">
+              <div class="min-w-0 flex items-center gap-2">
+                <span id="selectedVoiceBadge" class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold">ស្រី</span>
+                <span id="selectedVoiceLabel" class="font-semibold truncate">Kore · ម៉ឺងម៉ាត់</span>
+              </div>
+              <span class="text-[var(--muted-foreground)] shrink-0 whitespace-nowrap">ប្តូរ ▾</span>
+            </button>
+          </div>
+        </div>
+        <div id="modelWarning" class="hidden text-xs text-[var(--warning)] km-text"></div>
+      </div>
+
+      <!-- Khmer Script Input -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <label for="scriptInput" class="text-xs font-semibold km-text min-w-0 truncate">អត្ថបទភាសាខ្មែរ (Transcript)</label>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="charCount" class="text-xs text-[var(--muted-foreground)] tabular-nums whitespace-nowrap">0 / 4000</span>
+            <button type="button" id="btnClearText" class="px-2 py-1 rounded-lg border border-[var(--border)] hover:border-[var(--error)] text-xs text-[var(--muted-foreground)] cursor-pointer whitespace-nowrap km-text">សម្អាត</button>
+          </div>
+        </div>
+
+        <textarea id="scriptInput" rows="5" maxlength="4000"
+          placeholder="វាយ ឬបិទភ្ជាប់អត្ថបទភាសាខ្មែរនៅទីនេះ..."
+          class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] p-3 text-sm km-text outline-none focus:border-[var(--primary)] resize-y">សួស្តីអ្នកទាំងអស់គ្នា! ស្វាគមន៍មកកាន់ស្ទូឌីយោសម្លេងខ្មែរ AI។ អ្នកអាចជ្រើសរើសសម្លេងប្រុស ឬស្រី និងគ្រប់ម៉ូដែលពី Google AI Studio បានយ៉ាងងាយស្រួល។</textarea>
+
+        <!-- Sample Presets -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-[var(--muted-foreground)] mr-0.5 whitespace-nowrap km-text">គំរូ៖</span>
+          <button type="button" data-sample="greeting" class="sample-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">ស្វាគមន៍</button>
+          <button type="button" data-sample="news" class="sample-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">ព័ត៌មាន</button>
+          <button type="button" data-sample="story" class="sample-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">និទានរឿង</button>
+          <button type="button" data-sample="promo" class="sample-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">ផ្សព្វផ្សាយ</button>
+        </div>
+
+        <!-- Inline Vocal Tags -->
+        <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+          <div class="text-xs text-[var(--muted-foreground)] km-text" id="tagSectionHint">បញ្ចូលកាយវិការសម្លេង (Gemini 3.8 Inline Tags)៖</div>
+          <div class="flex flex-wrap gap-1.5" id="tagChips"></div>
+        </div>
+      </div>
+
+      <!-- Delivery Style Metadata -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <label for="styleInput" class="text-xs font-semibold km-text">ស្ទីល & អារម្មណ៍សម្លេង (Speech Style)</label>
+          <span class="text-xs text-[var(--muted-foreground)] font-mono shrink-0">speech_metadata.style</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="styleChips"></div>
+        <input id="styleInput" type="text"
+          placeholder="ឬសរសេរស្ទីលផ្ទាល់ខ្លួន (ឧ. warm and friendly, Cambodian news anchor)..."
+          class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]" />
+      </div>
+
+      <!-- Generate Action -->
+      <button id="btnGenerate" type="button"
+        class="w-full flex items-center justify-center gap-2.5 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold py-3.5 px-4 text-sm cursor-pointer transition hover:opacity-95 active:scale-[0.99] km-text">
+        <span id="genSpinner" class="hidden flex items-center gap-1">
+          <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+        </span>
+        <span id="genLabel">បង្កើតសម្លេង (Generate WAV)</span>
+      </button>
+
+      <!-- Audio Result Player (shared across Studio & Dialogue via moving/re-rendering or always visible below active tab) -->
+      <div id="playerCard" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-sm font-semibold truncate km-text" id="playerTitle">សម្លេងដែលបានបង្កើត</div>
+            <div class="text-xs text-[var(--muted-foreground)]" id="playerMeta"></div>
+          </div>
+          <a id="btnDownload" download="khmer-ai-voice.wav"
+            class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold no-underline km-text">
+            ទាញយក WAV
+          </a>
+        </div>
+        <canvas id="waveCanvas" height="56" class="w-full rounded-xl bg-[var(--background)] border border-[var(--card-border)]"></canvas>
+        <audio id="audioPlayer" controls></audio>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <span class="text-xs text-[var(--muted-foreground)] km-text">ល្បឿន៖</span>
+          <button type="button" data-speed="0.75" class="speed-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer">0.75x</button>
+          <button type="button" data-speed="1" class="speed-btn chip-active px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer">1.0x</button>
+          <button type="button" data-speed="1.25" class="speed-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer">1.25x</button>
+          <button type="button" data-speed="1.5" class="speed-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer">1.5x</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MULTI-SPEAKER DIALOGUE -->
+    <section id="tab-dialogue" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+        <h2 class="text-sm font-semibold km-text">កំណត់អ្នកនិយាយ ២ នាក់</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1.5 p-3 rounded-xl bg-[var(--background)] border border-[var(--card-border)]">
+            <div class="text-xs font-semibold km-text">អ្នកនិយាយទី ១</div>
+            <input id="spk1Name" type="text" value="សុខា"
+              class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--primary)]" />
+            <select id="spk1Voice"
+              class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--primary)]"></select>
+          </div>
+          <div class="space-y-1.5 p-3 rounded-xl bg-[var(--background)] border border-[var(--card-border)]">
+            <div class="text-xs font-semibold km-text">អ្នកនិយាយទី ២</div>
+            <input id="spk2Name" type="text" value="ដារ៉ា"
+              class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--primary)]" />
+            <select id="spk2Voice"
+              class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--primary)]"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold km-text">ឃ្លាសន្ទនា</h2>
+          <button id="btnAddTurn" type="button"
+            class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+            + បន្ថែមឃ្លា
+          </button>
+        </div>
+        <div id="dialogueTurns" class="space-y-2.5"></div>
+      </div>
+
+      <button id="btnGenerateDialogue" type="button"
+        class="w-full flex items-center justify-center gap-2 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold py-3.5 px-4 text-sm cursor-pointer transition hover:opacity-95 km-text">
+        <span id="dlgSpinner" class="hidden flex items-center gap-1">
+          <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+        </span>
+        <span id="dlgLabel">បង្កើតសម្លេងសន្ទនា (Multi-Speaker WAV)</span>
+      </button>
+
+      <!-- Mirror player mount point for dialogue tab -->
+      <div id="dialoguePlayerSlot"></div>
+    </section>
+
+    <!-- TAB 3: VOICE LIBRARY -->
+    <section id="tab-voices" class="hidden space-y-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold km-text">បណ្ណាល័យសម្លេង (Prebuilt + Extended)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] km-text">សម្លេងស្ទូឌីយោ 30 (ស្រី 14 · ប្រុស 16) + សម្លេងបន្ថែមពី API</p>
+          </div>
+          <button id="btnLoadExtendedVoices" type="button"
+            class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+            ទាញ Extended Voices
+          </button>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <input id="voiceSearch" type="search" placeholder="ស្វែងរកឈ្មោះ ឬស្ទីលសម្លេង..."
+            class="flex-1 min-w-[180px] rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]" />
+        </div>
+
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar" id="genderFilters">
+          <button type="button" data-filter="all" class="filter-chip chip-active shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer km-text">ទាំងអស់ (30)</button>
+          <button type="button" data-filter="female" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer km-text">ស្រី (14)</button>
+          <button type="button" data-filter="male" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer km-text">ប្រុស (16)</button>
+          <button type="button" data-filter="extended" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer km-text">Extended API (<span id="extVoiceCount">0</span>)</button>
+        </div>
+
+        <!-- Custom Voice ID -->
+        <div class="pt-2 border-t border-[var(--card-border)] flex gap-2">
+          <input id="customVoiceInput" type="text" placeholder="Custom Voice ID (ឧ. voice_... ពី AI Studio)"
+            class="flex-1 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
+          <button id="btnUseCustomVoice" type="button"
+            class="shrink-0 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+            ប្រើ
+          </button>
+        </div>
+      </div>
+
+      <div id="voiceGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+    </section>
+
+    <!-- TAB 4: HISTORY -->
+    <section id="tab-history" class="hidden space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold km-text">ប្រវត្តិសម្លេងក្នុងសម័យនេះ</h2>
+        <button id="btnClearHistory" type="button"
+          class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:border-[var(--error)] cursor-pointer whitespace-nowrap km-text">
+          សម្អាតទាំងអស់
+        </button>
+      </div>
+      <div id="historyList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB 5: SETTINGS & MODELS -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <!-- API Key Card -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold km-text">Google AI Studio API Key</h2>
+          <span id="keyStatusText" class="text-xs font-medium text-[var(--warning)] km-text">មិនទាន់មានសោ</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] km-text">
+          សោ API របស់អ្នកត្រូវបានរក្សាទុកតែនៅលើឧបករណ៍នេះប៉ុណ្ណោះ ហើយផ្ញើត្រង់ទៅ Google Gemini API (<code class="font-mono text-[var(--foreground)]">generativelanguage.googleapis.com</code>)។
+        </p>
+        <div class="flex gap-2">
+          <input id="apiKeyInput" type="password" placeholder="AIza... ឬ AQ...."
+            class="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2.5 text-xs font-mono outline-none focus:border-[var(--primary)]" />
+          <button id="btnToggleKey" type="button"
+            class="shrink-0 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">
+            បង្ហាញ
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnSaveKey" type="button"
+            class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hover:opacity-95 km-text">
+            រក្សាទុក API Key
+          </button>
+          <button id="btnTestKey" type="button"
+            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer km-text">
+            សាកល្បង & ទាញ Models
+          </button>
+          <button id="btnClearKey" type="button"
+            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--error)] text-xs text-[var(--muted-foreground)] cursor-pointer km-text">
+            លុបសោ
+          </button>
+        </div>
+      </div>
+
+      <!-- Models & Custom Model Card -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold km-text">បញ្ជី Gemini TTS Models</h2>
+          <span class="text-xs text-[var(--muted-foreground)] font-mono">API: v1beta</span>
+        </div>
+        <div id="modelCards" class="space-y-2"></div>
+
+        <div class="pt-3 border-t border-[var(--card-border)] space-y-2">
+          <label for="customModelInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">
+            បន្ថែម Model ID ផ្ទាល់ខ្លួន
+          </label>
+          <div class="flex gap-2">
+            <input id="customModelInput" type="text" placeholder="ឧ. gemini-3.8-flash-tts"
+              class="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
+            <button id="btnAddCustomModel" type="button"
+              class="shrink-0 px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+              បន្ថែម
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audio Format & Output Info -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-semibold km-text">ទម្រង់សម្លេង (Audio Output)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="space-y-1">
+            <label for="sampleRateSelect" class="block text-[var(--muted-foreground)] km-text">Sample Rate (Gemini 3.8)</label>
+            <select id="sampleRateSelect"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]">
+              <option value="24000" selected>24,000 Hz (លំនាំដើម · Studio)</option>
+              <option value="16000">16,000 Hz (តូច · លឿន)</option>
+              <option value="8000">8,000 Hz (ទូរស័ព្ទ)</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label for="endpointModeSelect" class="block text-[var(--muted-foreground)] km-text">របៀបហៅ API</label>
+            <select id="endpointModeSelect"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]">
+              <option value="auto" selected>ស្វ័យប្រវត្តិ (តាម Model)</option>
+              <option value="interactions">Interactions API (Gemini 3.8)</option>
+              <option value="generateContent">generateContent (Legacy)</option>
+            </select>
+          </div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] km-text">
+          Gemini 3.8 ប្រើប្រាស់ <code class="font-mono text-[var(--foreground)]">/v1beta/interactions</code> ដែលត្រឡប់ WAV 24kHz mono ដោយផ្ទាល់។ សម្រាប់ Model ចាស់ៗ (3.1 / 2.5) កម្មវិធីនឹងប្រើ <code class="font-mono text-[var(--foreground)]">:generateContent</code> ហើយបំប្លែង PCM ទៅ WAV ដោយស្វ័យប្រវត្តិ។
+        </p>
+      </div>
+
+      <!-- Export Standalone HTML -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-0.5 min-w-0">
+          <div class="text-sm font-semibold km-text">ប្រើប្រាស់ក្នុង Chrome ផ្ទាល់</div>
+          <div class="text-xs text-[var(--muted-foreground)] km-text">ទាញយកឯកសារ HTML ពេញលេញដើម្បីបើកក្រៅផ្ទាំង Preview។</div>
+        </div>
+        <button id="btnExportHtml" type="button"
+          class="shrink-0 px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+          ទាញយក .html
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // Data: Models, 30 Prebuilt Studio Voices, Presets, Tags, Styles
+      // ============================================================
+      const DEFAULT_MODELS = [
+        {
+          id: 'gemini-3.8-flash-tts',
+          label: 'Gemini 3.8 Flash TTS',
+          desc: 'គុណភាពស្ទូឌីយោខ្ពស់បំផុត · 130+ ភាសា · Inline <tags> · Extended Voices',
+          api: 'interactions',
+          recommended: true
+        },
+        {
+          id: 'gemini-3.8-flash-lite-tts',
+          label: 'Gemini 3.8 Flash-Lite TTS',
+          desc: 'លឿន និងសន្សំសំចៃ · 100+ ភាសា · សមស្របសម្រាប់ការងារច្រើន',
+          api: 'interactions',
+          recommended: true
+        },
+        {
+          id: 'gemini-3.1-flash-tts-preview',
+          label: 'Gemini 3.1 Flash TTS (Preview)',
+          desc: 'គាំទ្រ [bracket tags] · 70+ ភាសា · generateContent',
+          api: 'generateContent',
+          legacy: true
+        },
+        {
+          id: 'gemini-2.5-flash-preview-tts',
+          label: 'Gemini 2.5 Flash TTS (Preview)',
+          desc: 'លឿនសម្រាប់ការបង្កើតសម្លេងទូទៅ · generateContent',
+          api: 'generateContent',
+          legacy: true
+        },
+        {
+          id: 'gemini-2.5-pro-preview-tts',
+          label: 'Gemini 2.5 Pro TTS (Preview)',
+          desc: 'គុណភាពខ្ពស់សម្រាប់អត្ថបទវែង · generateContent',
+          api: 'generateContent',
+          legacy: true
+        }
+      ];
+
+      // Exact 30 prebuilt studio voices (14 female, 16 male)
+      const PREBUILT_VOICES = [
+        // Female (14)
+        { id: 'Kore', gender: 'female', style: 'Firm', km: 'ម៉ឺងម៉ាត់', use: 'ព័ត៌មាន · ផ្លូវការ', source: 'prebuilt' },
+        { id: 'Zephyr', gender: 'female', style: 'Bright', km: 'ភ្លឺថ្លា', use: 'ផ្សព្វផ្សាយ · ស្វាគមន៍', source: 'prebuilt' },
+        { id: 'Leda', gender: 'female', style: 'Youthful', km: 'ក្មេងវ័យ', use: 'វីដេអូខ្លី · ស្រស់ថ្លា', source: 'prebuilt' },
+        { id: 'Aoede', gender: 'female', style: 'Breezy', km: 'ស្រស់ស្រាយ', use: 'សន្ទនា · ផតខាស', source: 'prebuilt' },
+        { id: 'Callirrhoe', gender: 'female', style: 'Easy-going', km: 'សម្រួល', use: 'រឿងប្រចាំថ្ងៃ · ធម្មតា', source: 'prebuilt' },
+        { id: 'Autonoe', gender: 'female', style: 'Bright', km: 'ភ្លឺរលោង', use: 'ពាណិជ្ជកម្ម · រីករាយ', source: 'prebuilt' },
+        { id: 'Despina', gender: 'female', style: 'Smooth', km: 'រលូន', use: 'អានអត្ថបទ · ពន្យល់', source: 'prebuilt' },
+        { id: 'Erinome', gender: 'female', style: 'Clear', km: 'ច្បាស់លាស់', use: 'មេរៀន · បង្រៀន', source: 'prebuilt' },
+        { id: 'Laomedeia', gender: 'female', style: 'Upbeat', km: 'រីករាយស្វាហាប់', use: 'បណ្តាញសង្គម · ប្រូម៉ូសិន', source: 'prebuilt' },
+        { id: 'Achernar', gender: 'female', style: 'Soft', km: 'ទន់ភ្លន់', use: 'និទានរឿង · សម្រាក', source: 'prebuilt' },
+        { id: 'Gacrux', gender: 'female', style: 'Mature', km: 'ចាស់ទុំ', use: 'ឯកសារ · អត្ថាធិប្បាយ', source: 'prebuilt' },
+        { id: 'Pulcherrima', gender: 'female', style: 'Forward', km: 'មុតមាំ', use: 'អំពាវនាវ · ផ្សាយ', source: 'prebuilt' },
+        { id: 'Vindemiatrix', gender: 'female', style: 'Gentle', km: 'សុភាពរាបសារ', use: 'សៀវភៅសម្លេង · កក់ក្តៅ', source: 'prebuilt' },
+        { id: 'Sulafat', gender: 'female', style: 'Warm', km: 'កក់ក្តៅ', use: 'ស្វាគមន៍ · អតិថិជន', source: 'prebuilt' },
+
+        // Male (16)
+        { id: 'Puck', gender: 'male', style: 'Upbeat', km: 'រស់រវើក', use: 'ផ្សព្វផ្សាយ · សប្បាយ', source: 'prebuilt' },
+        { id: 'Charon', gender: 'male', style: 'Informative', km: 'ផ្តល់ព័ត៌មាន', use: 'ព័ត៌មាន · ឯកសារ', source: 'prebuilt' },
+        { id: 'Fenrir', gender: 'male', style: 'Excitable', km: 'រំភើប', use: 'ហ្គេម · ព្រឹត្តិការណ៍', source: 'prebuilt' },
+        { id: 'Orus', gender: 'male', style: 'Firm', km: 'ម៉ឺងម៉ាត់', use: 'សេចក្តីជូនដំណឹង · ផ្លូវការ', source: 'prebuilt' },
+        { id: 'Enceladus', gender: 'male', style: 'Breathy', km: 'ស្រាលៗ', use: 'និទាន · អារម្មណ៍', source: 'prebuilt' },
+        { id: 'Iapetus', gender: 'male', style: 'Clear', km: 'ច្បាស់លាស់', use: 'មេរៀន · បច្ចេកវិទ្យា', source: 'prebuilt' },
+        { id: 'Umbriel', gender: 'male', style: 'Easy-going', km: 'សម្រួល', use: 'សន្ទនា · ផតខាស', source: 'prebuilt' },
+        { id: 'Algieba', gender: 'male', style: 'Smooth', km: 'រលូន', use: 'វិទ្យុ · អត្ថាធិប្បាយ', source: 'prebuilt' },
+        { id: 'Algenib', gender: 'male', style: 'Gravelly', km: 'ស្អកធ្ងន់', use: 'រឿងព្រេង · ភាពយន្ត', source: 'prebuilt' },
+        { id: 'Rasalgethi', gender: 'male', style: 'Informative', km: 'ពន្យល់ច្បាស់', use: 'អប់រំ · វិភាគ', source: 'prebuilt' },
+        { id: 'Alnilam', gender: 'male', style: 'Firm', km: 'រឹងមាំ', use: 'សារផ្លូវការ · ពាណិជ្ជកម្ម', source: 'prebuilt' },
+        { id: 'Schedar', gender: 'male', style: 'Even', km: 'ស្មើសាច់', use: 'អានអត្ថបទវែង', source: 'prebuilt' },
+        { id: 'Achird', gender: 'male', style: 'Friendly', km: 'រួសរាយ', use: 'ជជែក · ជំនួយការ', source: 'prebuilt' },
+        { id: 'Zubenelgenubi', gender: 'male', style: 'Casual', km: 'សាមញ្ញ', use: 'ប្លុក · វីដេអូប្រចាំថ្ងៃ', source: 'prebuilt' },
+        { id: 'Sadachbia', gender: 'male', style: 'Lively', km: 'ស្វាហាប់', use: 'វីដេអូខ្លី · បណ្តាញសង្គម', source: 'prebuilt' },
+        { id: 'Sadaltager', gender: 'male', style: 'Knowledgeable', km: 'ចេះដឹងជ្រៅ', use: 'អ្នកជំនាញ · មេរៀន', source: 'prebuilt' }
+      ];
+
+      const SAMPLES = {
+        greeting: 'សួស្តីអ្នកទាំងអស់គ្នា! ស្វាគមន៍មកកាន់ស្ទូឌីយោសម្លេងខ្មែរ AI។ អ្នកអាចជ្រើសរើសសម្លេងប្រុស ឬស្រី និងគ្រប់ម៉ូដែលពី Google AI Studio បានយ៉ាងងាយស្រួល។',
+        news: 'សូមគោរពជម្រាបសួរទស្សនិកជនជាទីមេត្រី។ <short pause> នៅថ្ងៃនេះ យើងមានព័ត៌មានបច្ចេកវិទ្យាថ្មីស្តីពីការអភិវឌ្ឍប្រព័ន្ធបំប្លែងអត្ថបទភាសាខ្មែរទៅជាសម្លេងធម្មជាតិ ដោយប្រើប្រាស់បញ្ញាសិប្បនិម្មិតជំនាន់ចុងក្រោយ។',
+        story: 'កាលពីព្រេងនាយ នៅឯជើងភ្នំដងរែក <short pause> មានភូមិដ៏ស្ងប់ស្ងាត់មួយដែលហ៊ុំព័ទ្ធទៅដោយដើមត្នោតខ្ពស់ៗ។ <sigh> រាល់ពេលព្រលប់ អ្នកភូមិតែងតែអង្គុយជុំគ្នាស្តាប់រឿងនិទានក្រោមពន្លឺព្រះច័ន្ទ។',
+        promo: '<gasp> ឱកាសពិសេសមកដល់ហើយ! បញ្ចុះតម្លៃរហូតដល់ ៣០ ភាគរយ សម្រាប់គ្រប់សេវាកម្មនៅសប្តាហ៍នេះ! <laugh> កុំឱ្យឱកាសល្អនេះកន្លងផុតទៅឱ្យសោះ!'
+      };
+
+      const VOCAL_TAGS_38 = [
+        { label: 'ផ្អាកខ្លី', tag: '<short pause>' },
+        { label: 'ផ្អាកវែង', tag: '<long pause>' },
+        { label: 'សើច', tag: '<laugh>' },
+        { label: 'ដកដង្ហើមធំ', tag: '<sigh>' },
+        { label: 'ភ្ញាក់ផ្អើល', tag: '<gasp>' },
+        { label: 'ដកដង្ហើម', tag: '<breath>' },
+        { label: 'ក្អក', tag: '<cough>' }
+      ];
+
+      const VOCAL_TAGS_LEGACY = [
+        { label: 'ផ្អាកខ្លី', tag: '[short pause]' },
+        { label: 'ផ្អាកវែង', tag: '[long pause]' },
+        { label: 'សើច', tag: '[laughing]' },
+        { label: 'ដកដង្ហើមធំ', tag: '[sigh]' },
+        { label: 'ខ្សឹប', tag: '[whispering]' },
+        { label: 'រំភើប', tag: '[excitedly]' }
+      ];
+
+      const STYLE_PRESETS = [
+        { label: 'ធម្មជាតិ & កក់ក្តៅ', value: 'warm, natural, and friendly' },
+        { label: 'អ្នកអានព័ត៌មាន', value: 'clear, authoritative, steady news anchor tone' },
+        { label: 'និទានរឿង', value: 'gentle, expressive storytelling cadence' },
+        { label: 'រីករាយ & ផ្សព្វផ្សាយ', value: 'upbeat, energetic, enthusiastic commercial read' },
+        { label: 'ខ្សឹបតិចៗ', value: 'soft whispered tone, calm and intimate' },
+        { label: 'យឺត & ច្បាស់', value: 'slow, calm, articulate educational narration' }
+      ];
+
+      // ============================================================
+      // State
+      // ============================================================
+      const STORAGE_KEYS = {
+        apiKey: 'km_tts_api_key',
+        model: 'km_tts_model',
+        voice: 'km_tts_voice',
+        customModels: 'km_tts_custom_models',
+        sampleRate: 'km_tts_sample_rate',
+        endpointMode: 'km_tts_endpoint_mode'
+      };
+
+      const state = {
+        activeTab: 'studio',
+        apiKey: '',
+        models: [...DEFAULT_MODELS],
+        selectedModel: 'gemini-3.8-flash-tts',
+        selectedVoice: 'Kore',
+        extendedVoices: [],
+        genderFilter: 'all',
+        voiceSearch: '',
+        sampleRate: 24000,
+        endpointMode: 'auto',
+        turns: [
+          { speaker: 1, text: 'សួស្តីដារ៉ា! ថ្ងៃនេះសុខសប្បាយជាទេ?', style: 'warm and cheerful' },
+          { speaker: 2, text: 'សួស្តីសុខា! <laugh> សុខសប្បាយជាធម្មតាទេ។ តើថ្ងៃនេះមានអ្វីថ្មីខ្លះ?', style: 'friendly and relaxed' }
+        ],
+        history: [],
+        currentAudioBlob: null,
+        currentAudioUrl: null,
+        waveformPeaks: null,
+        isGenerating: false
+      };
+
+      // ============================================================
+      // Safe Storage Helpers
+      // ============================================================
+      function loadSetting(key, fallback) {
+        try {
+          const val = localStorage.getItem(key);
+          return val !== null ? val : fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function saveSetting(key, value) {
+        try {
+          if (value === '' || value === null || value === undefined) {
+            localStorage.removeItem(key);
+          } else {
+            localStorage.setItem(key, String(value));
+          }
+        } catch (_) {
+          // Ignore storage errors in restricted sandboxes
+        }
+      }
+
+      // ============================================================
+      // DOM Helpers
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+
+      function showStatus(msg, type = 'info') {
+        const el = $('statusBanner');
+        el.textContent = msg;
+        el.className = 'rounded-xl border px-3.5 py-2.5 text-xs km-text';
+        if (type === 'error') {
+          el.classList.add('border-[var(--error)]', 'text-[var(--error)]', 'bg-[var(--card)]');
+        } else if (type === 'success') {
+          el.classList.add('border-[var(--success)]', 'text-[var(--success)]', 'bg-[var(--card)]');
+        } else if (type === 'warning') {
+          el.classList.add('border-[var(--warning)]', 'text-[var(--warning)]', 'bg-[var(--card)]');
+        } else {
+          el.classList.add('border-[var(--border)]', 'text-[var(--foreground)]', 'bg-[var(--card)]');
+        }
+        el.classList.remove('hidden');
+      }
+
+      function hideStatus() {
+        $('statusBanner').classList.add('hidden');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getAllVoices() {
+        return [...PREBUILT_VOICES, ...state.extendedVoices];
+      }
+
+      function findVoice(voiceId) {
+        return getAllVoices().find((v) => v.id === voiceId) || {
+          id: voiceId,
+          gender: 'custom',
+          style: 'Custom',
+          km: 'ផ្ទាល់ខ្លួន',
+          use: 'Custom / AI Studio ID',
+          source: 'custom'
+        };
+      }
+
+      function genderLabel(g) {
+        if (g === 'female') return 'ស្រី';
+        if (g === 'male') return 'ប្រុស';
+        if (g === 'neutral') return 'អព្យាក្រឹត';
+        return 'ផ្ទាល់ខ្លួន';
+      }
+
+      function getActiveModelObj() {
+        return state.models.find((m) => m.id === state.selectedModel) || {
+          id: state.selectedModel,
+          label: state.selectedModel,
+          desc: 'Custom Model',
+          api: state.selectedModel.includes('3.8') ? 'interactions' : 'generateContent'
+        };
+      }
+
+      function resolveApiMode() {
+        if (state.endpointMode !== 'auto') return state.endpointMode;
+        const m = getActiveModelObj();
+        if (m.api) return m.api;
+        return m.id.includes('3.8') ? 'interactions' : 'generateContent';
+      }
+
+      // ============================================================
+      // Sandbox / CSP Detection (works for both iframes and mobile WebViews)
+      // ============================================================
+      let cspBlockedReason = '';
+      document.addEventListener('securitypolicyviolation', (e) => {
+        const uri = String(e.blockedURI || '');
+        const dir = String(e.effectiveDirective || '');
+        if (/connect-src|default-src/i.test(dir) || /googleapis\.com/i.test(uri)) {
+          cspBlockedReason = `${dir || 'CSP'}: ${uri || 'blocked'}`;
+          const notice = $('sandboxNotice');
+          if (notice) notice.classList.remove('hidden');
+        }
+      });
+
+      function isStandaloneExport() {
+        return document.documentElement.getAttribute('data-standalone') === 'true';
+      }
+
+      function isSandboxed() {
+        if (cspBlockedReason) return true;
+        try {
+          if (window.self !== window.top) return true;
+        } catch (_) {
+          return true;
+        }
+        if (!isStandaloneExport()) {
+          const proto = String(location.protocol || '');
+          const host = String(location.hostname || '');
+          // In-app artifact WebViews run from about:/data:/blob:/content:/file: or internal hosts
+          if (['about:', 'data:', 'blob:', 'content:', 'file:'].includes(proto)) return true;
+          if (/appassets\.androidplatform\.net|antigravity/i.test(host)) return true;
+          // If the host injects --background token directly (not our standalone stylesheet), we're inside the preview viewer
+          if (!document.getElementById('standalone-theme')) {
+            const bg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+            if (bg) return true;
+          }
+        }
+        return false;
+      }
+
+      function detectSandbox() {
+        if (isSandboxed()) {
+          $('sandboxNotice').classList.remove('hidden');
+        }
+      }
+
+      // ============================================================
+      // Tabs
+      // ============================================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.setAttribute('aria-selected', btn.dataset.tab === tabName ? 'true' : 'false');
+        });
+        ['studio', 'dialogue', 'voices', 'history', 'settings'].forEach((t) => {
+          const sec = $('tab-' + t);
+          if (sec) sec.classList.toggle('hidden', t !== tabName);
+        });
+
+        // Keep playerCard visible in whichever generation tab is active
+        const playerCard = $('playerCard');
+        if (tabName === 'dialogue') {
+          $('dialoguePlayerSlot').appendChild(playerCard);
+        } else if (tabName === 'studio') {
+          $('tab-studio').appendChild(playerCard);
+        }
+        if (state.waveformPeaks && !playerCard.classList.contains('hidden')) {
+          requestAnimationFrame(drawWaveform);
+        }
+      }
+
+      // ============================================================
+      // Renderers
+      // ============================================================
+      function updateKeyStatusUI() {
+        const hasKey = Boolean(state.apiKey && state.apiKey.trim().length > 8);
+        const dot = $('keyStatusDot');
+        const txt = $('keyStatusText');
+        dot.className = 'w-2 h-2 rounded-full ' + (hasKey ? 'bg-[var(--success)]' : 'bg-[var(--warning)]');
+        txt.className = 'text-xs font-medium km-text ' + (hasKey ? 'text-[var(--success)]' : 'text-[var(--warning)]');
+        txt.textContent = hasKey ? 'បានភ្ជាប់សោ (' + state.apiKey.slice(0, 6) + '…)' : 'មិនទាន់មានសោ';
+      }
+
+      function renderModels() {
+        const sel = $('modelSelect');
+        sel.innerHTML = state.models
+          .map((m) => `<option value="${escapeHtml(m.id)}" ${m.id === state.selectedModel ? 'selected' : ''}>${escapeHtml(m.label || m.id)} (${escapeHtml(m.id)})</option>`)
+          .join('');
+
+        const mode = resolveApiMode();
+        const warn = $('modelWarning');
+        if (mode === 'generateContent') {
+          warn.textContent = 'Model នេះប្រើ :generateContent (Legacy)។ កាយវិការសម្លេងប្រើ [brackets] ហើយស្ទីលនឹងត្រូវដាក់បញ្ចូលក្នុង prompt។';
+          warn.classList.remove('hidden');
+        } else {
+          warn.classList.add('hidden');
+        }
+
+        // Settings tab model cards
+        $('modelCards').innerHTML = state.models.map((m) => {
+          const isActive = m.id === state.selectedModel;
+          const badge = m.api === 'interactions' ? 'Interactions API' : 'generateContent';
+          return `
+            <div class="flex items-start justify-between gap-3 p-3 rounded-xl border ${isActive ? 'border-[var(--primary)] bg-[var(--background)]' : 'border-[var(--card-border)] bg-[var(--background)]'}">
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-semibold">${escapeHtml(m.label || m.id)}</span>
+                  <span class="text-xs px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono">${escapeHtml(badge)}</span>
+                </div>
+                <div class="text-xs font-mono text-[var(--muted-foreground)] break-all">${escapeHtml(m.id)}</div>
+                ${m.desc ? `<div class="text-xs text-[var(--muted-foreground)] km-text">${escapeHtml(m.desc)}</div>` : ''}
+              </div>
+              <button type="button" data-select-model="${escapeHtml(m.id)}"
+                class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition km-text ${isActive ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]'}">
+                ${isActive ? 'កំពុងប្រើ' : 'ជ្រើស'}
+              </button>
+            </div>`;
+        }).join('');
+
+        $('modelCards').querySelectorAll('[data-select-model]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.selectedModel = btn.dataset.selectModel;
+            saveSetting(STORAGE_KEYS.model, state.selectedModel);
+            renderModels();
+            renderTagChips();
+          });
+        });
+      }
+
+      function renderSelectedVoiceBar() {
+        const v = findVoice(state.selectedVoice);
+        $('selectedVoiceBadge').textContent = genderLabel(v.gender);
+        $('selectedVoiceLabel').textContent = `${v.id} · ${v.km || v.style}`;
+      }
+
+      function renderCharCount() {
+        const len = $('scriptInput').value.length;
+        $('charCount').textContent = `${len} / 4000`;
+      }
+
+      function renderTagChips() {
+        const isLegacy = resolveApiMode() === 'generateContent';
+        const tags = isLegacy ? VOCAL_TAGS_LEGACY : VOCAL_TAGS_38;
+        $('tagSectionHint').textContent = isLegacy
+          ? 'បញ្ចូលកាយវិការសម្លេង (Legacy [bracket] Tags)៖'
+          : 'បញ្ចូលកាយវិការសម្លេង (Gemini 3.8 Inline Tags)៖';
+        $('tagChips').innerHTML = tags.map((t) => `
+          <button type="button" data-tag="${escapeHtml(t.tag)}"
+            class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer transition whitespace-nowrap">
+            <span class="km-text">${escapeHtml(t.label)}</span>
+            <span class="font-mono text-[var(--muted-foreground)] ml-1">${escapeHtml(t.tag)}</span>
+          </button>
+        `).join('');
+
+        $('tagChips').querySelectorAll('[data-tag]').forEach((btn) => {
+          btn.addEventListener('click', () => insertAtCursor($('scriptInput'), ` ${btn.dataset.tag} `));
+        });
+      }
+
+      function insertAtCursor(textarea, text) {
+        const start = textarea.selectionStart ?? textarea.value.length;
+        const end = textarea.selectionEnd ?? textarea.value.length;
+        const before = textarea.value.slice(0, start);
+        const after = textarea.value.slice(end);
+        textarea.value = before + text + after;
+        const pos = start + text.length;
+        textarea.focus();
+        textarea.setSelectionRange(pos, pos);
+        renderCharCount();
+      }
+
+      function renderStyleChips() {
+        $('styleChips').innerHTML = STYLE_PRESETS.map((s) => `
+          <button type="button" data-style="${escapeHtml(s.value)}"
+            class="style-chip px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer transition whitespace-nowrap km-text">
+            ${escapeHtml(s.label)}
+          </button>
+        `).join('');
+
+        $('styleChips').querySelectorAll('.style-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const current = $('styleInput').value.trim();
+            const val = btn.dataset.style;
+            const isSame = current === val;
+            $('styleInput').value = isSame ? '' : val;
+            syncActiveStyleChip();
+          });
+        });
+      }
+
+      function syncActiveStyleChip() {
+        const cur = $('styleInput').value.trim();
+        document.querySelectorAll('.style-chip').forEach((btn) => {
+          btn.classList.toggle('chip-active', btn.dataset.style === cur && cur !== '');
+        });
+      }
+
+      function renderSpeakerSelects() {
+        const voices = getAllVoices();
+        const opts = (selectedId) => {
+          const females = voices.filter((v) => v.gender === 'female');
+          const males = voices.filter((v) => v.gender === 'male');
+          const others = voices.filter((v) => v.gender !== 'female' && v.gender !== 'male');
+          const optHtml = (v) => `<option value="${escapeHtml(v.id)}" ${v.id === selectedId ? 'selected' : ''}>${escapeHtml(v.id)} · ${escapeHtml(v.km || v.style)}</option>`;
+          let html = '';
+          if (females.length) html += `<optgroup label="ស្រី (${females.length})">${females.map(optHtml).join('')}</optgroup>`;
+          if (males.length) html += `<optgroup label="ប្រុស (${males.length})">${males.map(optHtml).join('')}</optgroup>`;
+          if (others.length) html += `<optgroup label="ផ្សេងៗ (${others.length})">${others.map(optHtml).join('')}</optgroup>`;
+          return html;
+        };
+        const v1 = $('spk1Voice').value || 'Kore';
+        const v2 = $('spk2Voice').value || 'Puck';
+        $('spk1Voice').innerHTML = opts(v1);
+        $('spk2Voice').innerHTML = opts(v2);
+      }
+
+      function renderDialogueTurns() {
+        const n1 = $('spk1Name').value.trim() || 'អ្នកនិយាយ ១';
+        const n2 = $('spk2Name').value.trim() || 'អ្នកនិយាយ ២';
+        $('dialogueTurns').innerHTML = state.turns.map((turn, idx) => `
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono text-[var(--muted-foreground)]">#${idx + 1}</span>
+                <select data-turn-speaker="${idx}"
+                  class="rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-1 text-xs outline-none focus:border-[var(--primary)]">
+                  <option value="1" ${turn.speaker === 1 ? 'selected' : ''}>${escapeHtml(n1)}</option>
+                  <option value="2" ${turn.speaker === 2 ? 'selected' : ''}>${escapeHtml(n2)}</option>
+                </select>
+              </div>
+              <button type="button" data-remove-turn="${idx}"
+                class="px-2 py-1 rounded-lg border border-[var(--border)] hover:border-[var(--error)] text-xs text-[var(--muted-foreground)] cursor-pointer km-text ${state.turns.length <= 1 ? 'opacity-40 pointer-events-none' : ''}">
+                លុប
+              </button>
+            </div>
+            <textarea rows="2" data-turn-text="${idx}" placeholder="សរសេរឃ្លានិយាយភាសាខ្មែរ..."
+              class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-2.5 py-2 text-xs km-text outline-none focus:border-[var(--primary)] resize-y">${escapeHtml(turn.text)}</textarea>
+            <input type="text" data-turn-style="${idx}" value="${escapeHtml(turn.style || '')}" placeholder="ស្ទីលសម្រាប់ឃ្លានេះ (ឧ. calm, excited, whispered)"
+              class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--primary)]" />
+          </div>
+        `).join('');
+
+        $('dialogueTurns').querySelectorAll('[data-turn-speaker]').forEach((el) => {
+          el.addEventListener('change', (e) => {
+            state.turns[Number(e.target.dataset.turnSpeaker)].speaker = Number(e.target.value);
+          });
+        });
+        $('dialogueTurns').querySelectorAll('[data-turn-text]').forEach((el) => {
+          el.addEventListener('input', (e) => {
+            state.turns[Number(e.target.dataset.turnText)].text = e.target.value;
+          });
+        });
+        $('dialogueTurns').querySelectorAll('[data-turn-style]').forEach((el) => {
+          el.addEventListener('input', (e) => {
+            state.turns[Number(e.target.dataset.turnStyle)].style = e.target.value;
+          });
+        });
+        $('dialogueTurns').querySelectorAll('[data-remove-turn]').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            if (state.turns.length <= 1) return;
+            state.turns.splice(Number(e.target.dataset.removeTurn), 1);
+            renderDialogueTurns();
+          });
+        });
+      }
+
+      function renderVoiceGrid() {
+        $('extVoiceCount').textContent = String(state.extendedVoices.length);
+        const query = state.voiceSearch.trim().toLowerCase();
+        const voices = getAllVoices().filter((v) => {
+          if (state.genderFilter === 'female' && v.gender !== 'female') return false;
+          if (state.genderFilter === 'male' && v.gender !== 'male') return false;
+          if (state.genderFilter === 'extended' && v.source !== 'extended') return false;
+          if (!query) return true;
+          const hay = `${v.id} ${v.displayName || ''} ${v.style || ''} ${v.km || ''} ${v.use || ''} ${v.language || ''} ${v.accent || ''}`.toLowerCase();
+          return hay.includes(query);
+        });
+
+        if (!voices.length) {
+          $('voiceGrid').innerHTML = `
+            <div class="sm:col-span-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-center text-xs text-[var(--muted-foreground)] km-text">
+              ${state.genderFilter === 'extended' && state.extendedVoices.length === 0
+                ? 'មិនទាន់មាន Extended Voices ទេ។ សូមបញ្ចូល API Key ហើយចុច «ទាញ Extended Voices»។'
+                : 'រកមិនឃើញសម្លេងដែលត្រូវនឹងការស្វែងរកទេ។'}
+            </div>`;
+          return;
+        }
+
+        $('voiceGrid').innerHTML = voices.map((v) => {
+          const isSelected = v.id === state.selectedVoice;
+          const badgeTone = v.gender === 'female'
+            ? 'bg-[var(--secondary)] text-[var(--secondary-foreground)]'
+            : 'bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]';
+          return `
+            <button type="button" data-voice-id="${escapeHtml(v.id)}"
+              class="voice-card ${isSelected ? 'voice-selected' : ''} text-left w-full rounded-2xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] p-3 space-y-1.5 cursor-pointer">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold truncate">${escapeHtml(v.displayName || v.id)}</span>
+                <span class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md text-xs font-medium ${badgeTone}">${escapeHtml(genderLabel(v.gender))}</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] km-text">
+                ${escapeHtml(v.km || v.style || '')}${v.style && v.km ? ` · <span class="font-mono">${escapeHtml(v.style)}</span>` : ''}
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <span class="text-xs text-[var(--muted-foreground)] truncate km-text">${escapeHtml(v.use || v.language || 'Studio Voice')}</span>
+                ${isSelected ? '<span class="shrink-0 text-xs font-semibold text-[var(--primary)] km-text">បានជ្រើស</span>' : ''}
+              </div>
+            </button>`;
+        }).join('');
+
+        $('voiceGrid').querySelectorAll('[data-voice-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.selectedVoice = btn.dataset.voiceId;
+            saveSetting(STORAGE_KEYS.voice, state.selectedVoice);
+            renderSelectedVoiceBar();
+            renderVoiceGrid();
+            showStatus(`បានជ្រើសសម្លេង ${findVoice(state.selectedVoice).displayName || state.selectedVoice}`, 'success');
+            switchTab('studio');
+          });
+        });
+      }
+
+      function renderHistory() {
+        $('historyCount').textContent = String(state.history.length);
+        if (!state.history.length) {
+          $('historyList').innerHTML = `
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-center text-xs text-[var(--muted-foreground)] km-text">
+              មិនទាន់មានប្រវត្តិសម្លេងទេ។ បង្កើតសម្លេងដំបូងរបស់អ្នកនៅក្នុងផ្ទាំង «បង្កើតសម្លេង»។
+            </div>`;
+          return;
+        }
+        $('historyList').innerHTML = state.history.map((item, idx) => `
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 space-y-0.5">
+                <div class="text-xs font-semibold truncate km-text">${escapeHtml(item.title)}</div>
+                <div class="text-xs text-[var(--muted-foreground)] font-mono truncate">${escapeHtml(item.meta)}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <a href="${item.url}" download="${escapeHtml(item.filename)}"
+                  class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium no-underline whitespace-nowrap km-text">ទាញយក</a>
+                <button type="button" data-del-history="${idx}"
+                  class="px-2 py-1 rounded-lg border border-[var(--border)] hover:border-[var(--error)] text-xs text-[var(--muted-foreground)] cursor-pointer km-text">លុប</button>
+              </div>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] line-clamp-2 km-text">${escapeHtml(item.snippet)}</p>
+            <audio src="${item.url}" controls></audio>
+          </div>
+        `).join('');
+
+        $('historyList').querySelectorAll('[data-del-history]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.delHistory);
+            const [removed] = state.history.splice(idx, 1);
+            if (removed && removed.url) {
+              try { URL.revokeObjectURL(removed.url); } catch (_) {}
+            }
+            renderHistory();
+          });
+        });
+      }
+
+      // ============================================================
+      // Audio / PCM -> WAV Helpers & Waveform Visualizer
+      // ============================================================
+      function base64ToBytes(b64) {
+        const clean = b64.replace(/\s+/g, '');
+        const binary = atob(clean);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+      }
+
+      function isWavHeader(bytes) {
+        return bytes.length >= 12 &&
+          bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && // RIFF
+          bytes[8] === 0x57 && bytes[9] === 0x41 && bytes[10] === 0x56 && bytes[11] === 0x45; // WAVE
+      }
+
+      function pcm16ToWav(pcmBytes, sampleRate = 24000, numChannels = 1) {
+        const bitsPerSample = 16;
+        const blockAlign = numChannels * (bitsPerSample / 8);
+        const byteRate = sampleRate * blockAlign;
+        const dataSize = pcmBytes.byteLength;
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true); // PCM chunk size
+        view.setUint16(20, 1, true); // PCM format
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, byteRate, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, bitsPerSample, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataSize, true);
+        new Uint8Array(buffer, 44).set(pcmBytes);
+        return new Uint8Array(buffer);
+      }
+
+      function extractSampleRate(mimeType, fallback = 24000) {
+        const m = String(mimeType || '').match(/rate=(\d+)/i);
+        return m ? Number(m[1]) : fallback;
+      }
+
+      function computePeaksFromWavBytes(wavBytes, barCount = 96) {
+        const offset = isWavHeader(wavBytes) ? 44 : 0;
+        const samples = Math.floor((wavBytes.byteLength - offset) / 2);
+        if (samples <= 0) return new Array(barCount).fill(0.15);
+        const view = new DataView(wavBytes.buffer, wavBytes.byteOffset + offset, samples * 2);
+        const step = Math.max(1, Math.floor(samples / barCount));
+        const peaks = [];
+        let maxPeak = 0.01;
+        for (let b = 0; b < barCount; b++) {
+          let sum = 0;
+          const start = b * step;
+          const end = Math.min(samples, start + step);
+          for (let i = start; i < end; i++) {
+            const v = Math.abs(view.getInt16(i * 2, true)) / 32768;
+            if (v > sum) sum = v;
+          }
+          if (sum > maxPeak) maxPeak = sum;
+          peaks.push(sum);
+        }
+        return peaks.map((p) => Math.max(0.08, p / maxPeak));
+      }
+
+      function drawWaveform() {
+        const canvas = $('waveCanvas');
+        if (!canvas || !state.waveformPeaks) return;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(200, Math.floor(rect.width || 600));
+        const height = 56;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        const styles = getComputedStyle(document.documentElement);
+        const primary = styles.getPropertyValue('--primary').trim() || '#2563eb';
+        const muted = styles.getPropertyValue('--border').trim() || '#94a3b8';
+
+        const audio = $('audioPlayer');
+        const progress = audio && audio.duration ? audio.currentTime / audio.duration : 0;
+
+        const peaks = state.waveformPeaks;
+        const gap = 2;
+        const barW = Math.max(2, (width - gap * (peaks.length - 1)) / peaks.length);
+        const mid = height / 2;
+
+        peaks.forEach((p, i) => {
+          const x = i * (barW + gap);
+          const barH = Math.max(4, p * (height - 10));
+          ctx.fillStyle = (i / peaks.length) <= progress ? primary : muted;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(x, mid - barH / 2, barW, barH, 2) : ctx.rect(x, mid - barH / 2, barW, barH);
+          ctx.fill();
+        });
+      }
+
+      function presentAudioResult({ wavBytes, title, meta, snippet, filename }) {
+        const blob = new Blob([wavBytes], { type: 'audio/wav' });
+        const url = URL.createObjectURL(blob);
+        state.currentAudioBlob = blob;
+        state.currentAudioUrl = url;
+        state.waveformPeaks = computePeaksFromWavBytes(wavBytes);
+
+        $('playerTitle').textContent = title;
+        $('playerMeta').textContent = meta;
+        $('btnDownload').href = url;
+        $('btnDownload').download = filename;
+
+        const audio = $('audioPlayer');
+        audio.src = url;
+        const activeSpeedBtn = document.querySelector('.speed-btn.chip-active');
+        audio.playbackRate = activeSpeedBtn ? Number(activeSpeedBtn.dataset.speed) : 1;
+
+        $('playerCard').classList.remove('hidden');
+        requestAnimationFrame(drawWaveform);
+        audio.play().catch(() => {});
+
+        // Push to session history (keep a separate URL so clearing/overwriting current doesn't break history)
+        const histUrl = URL.createObjectURL(blob);
+        state.history.unshift({
+          title,
+          meta,
+          snippet: snippet.slice(0, 180),
+          filename,
+          url: histUrl
+        });
+        renderHistory();
+      }
+
+      // ============================================================
+      // API Calls
+      // ============================================================
+      function requireApiKey() {
+        if (!state.apiKey || !state.apiKey.trim()) {
+          showStatus('សូមបញ្ចូល Google AI Studio API Key នៅក្នុងផ្ទាំង «កំណត់ & Model» ជាមុនសិន។', 'warning');
+          switchTab('settings');
+          $('apiKeyInput').focus();
+          return false;
+        }
+        return true;
+      }
+
+      function extractErrorMessage(errJson, status) {
+        const apiMsg = errJson && errJson.error && errJson.error.message ? errJson.error.message : '';
+        if (status === 400) {
+          return `សំណើមិនត្រឹមត្រូវ ឬ API Key ខុស (HTTP 400)${apiMsg ? ': ' + apiMsg : ''}`;
+        }
+        if (status === 401 || status === 403) {
+          return `API Key គ្មានសិទ្ធិ ឬត្រូវបានកំណត់ (HTTP ${status})${apiMsg ? ': ' + apiMsg : ''}`;
+        }
+        if (status === 404) {
+          return `រកមិនឃើញ Model នេះទេ (HTTP 404)${apiMsg ? ': ' + apiMsg : ''}`;
+        }
+        if (status === 429) {
+          return `លើសដែនកំណត់ការហៅ API (Rate Limit · HTTP 429)${apiMsg ? ': ' + apiMsg : ''}`;
+        }
+        if (apiMsg) {
+          return `${apiMsg} (HTTP ${status})`;
+        }
+        return `បរាជ័យក្នុងការហៅ API (HTTP ${status})`;
+      }
+
+      function handleFetchError(err) {
+        const msg = String(err && err.message ? err.message : err);
+        if (/failed to fetch|networkerror|load failed|content security policy/i.test(msg)) {
+          if (isSandboxed() || cspBlockedReason) {
+            $('sandboxNotice').classList.remove('hidden');
+            const detail = cspBlockedReason ? ` (${cspBlockedReason})` : '';
+            showStatus(`ផ្ទាំង Preview នេះបិទការតភ្ជាប់ API ទៅក្រៅ${detail} — មិនមែនជាកំហុស API Key ទេ! សូមចុច «ទាញយក .html» ឬ «ចម្លងកូដ HTML» ខាងលើ រួចបើកក្នុង Chrome ផ្ទាល់។`, 'warning');
+          } else {
+            const proto = String(location.protocol || 'unknown');
+            const origin = String(location.origin || 'null');
+            showStatus(`Failed to fetch [${proto} · ${origin}] — មិនអាចភ្ជាប់ទៅ generativelanguage.googleapis.com បានទេ។ សូមពិនិត្យ៖ (១) អ៊ីនធឺណិត (២) Ad-blocker/VPN ឬ (៣) ការកំណត់ HTTP referrer លើ API Key។`, 'error');
+          }
+        } else {
+          showStatus(msg, 'error');
+        }
+      }
+
+      // Pure offline soft chime WAV generator strictly for testing the Player/Waveform UI in CSP sandbox
+      function playLocalTestTone() {
+        const rate = 24000;
+        const duration = 1.6;
+        const total = Math.floor(rate * duration);
+        const pcm = new Uint8Array(total * 2);
+        const view = new DataView(pcm.buffer);
+        const notes = [523.25, 659.25, 783.99]; // C5 E5 G5
+        for (let i = 0; i < total; i++) {
+          const t = i / rate;
+          const noteIdx = Math.min(2, Math.floor(t / 0.5));
+          const localT = t - noteIdx * 0.5;
+          const env = Math.min(1, localT / 0.02) * Math.exp(-localT * 5.2);
+          const sample = Math.sin(2 * Math.PI * notes[noteIdx] * t) * 0.35 * env;
+          view.setInt16(i * 2, Math.max(-32768, Math.min(32767, Math.floor(sample * 32767))), true);
+        }
+        const wavBytes = pcm16ToWav(pcm, rate, 1);
+        presentAudioResult({
+          wavBytes,
+          title: 'សម្លេងសាកល្បង Player (Offline Tone)',
+          meta: '24 kHz · 1.6s · WAV Demo (មិនមែន AI Voice)',
+          snippet: 'សាកល្បង Waveform, Audio Player, ល្បឿនចាក់ និងការទាញយក WAV ដោយមិនចាំបាច់ប្រើអ៊ីនធឺណិត។',
+          filename: 'player-test-tone.wav'
+        });
+        showStatus('បានបង្កើតសម្លេងសាកល្បង Offline សម្រាប់តេស្ត Player & Waveform (មិនមែនជាសម្លេង AI ពិតទេ)។', 'success');
+      }
+
+      async function callInteractionsTTS({ model, parts, speechConfig }) {
+        const url = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+        const body = {
+          model,
+          input: [{ type: 'user_input', content: parts }],
+          response_format: {
+            type: 'audio',
+            mime_type: 'audio/wav',
+            sample_rate: state.sampleRate
+          },
+          generation_config: { speech_config: speechConfig }
+        };
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': state.apiKey
+          },
+          body: JSON.stringify(body)
+        });
+
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(extractErrorMessage(data, res.status));
+
+        // Locate last audio content item in steps[]
+        let audioItem = null;
+        if (Array.isArray(data && data.steps)) {
+          for (const step of data.steps) {
+            if (step.type === 'model_output' && Array.isArray(step.content)) {
+              for (const item of step.content) {
+                if (item.type === 'audio' && item.data) audioItem = item;
+              }
+            }
+          }
+        }
+        if (!audioItem && data && data.output_audio && data.output_audio.data) {
+          audioItem = data.output_audio;
+        }
+        if (!audioItem || !audioItem.data) {
+          throw new Error('មិនមានទិន្នន័យសម្លេងនៅក្នុងការឆ្លើយតបពី Interactions API ទេ។');
+        }
+        const bytes = base64ToBytes(audioItem.data);
+        const rate = extractSampleRate(audioItem.mime_type, state.sampleRate);
+        return isWavHeader(bytes) ? bytes : pcm16ToWav(bytes, rate, 1);
+      }
+
+      async function callGenerateContentTTS({ model, text, speechConfig }) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        const body = {
+          contents: [{ parts: [{ text }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig
+          }
+        };
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': state.apiKey
+          },
+          body: JSON.stringify(body)
+        });
+
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(extractErrorMessage(data, res.status));
+
+        const inline = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+        if (!inline) {
+          throw new Error('មិនមានទិន្នន័យសម្លេងនៅក្នុងការឆ្លើយតបពី generateContent ទេ។');
+        }
+        const bytes = base64ToBytes(inline.data);
+        const rate = extractSampleRate(inline.mimeType, 24000);
+        return isWavHeader(bytes) ? bytes : pcm16ToWav(bytes, rate, 1);
+      }
+
+      async function generateSingleSpeaker() {
+        if (state.isGenerating) return;
+        if (!requireApiKey()) return;
+        const text = $('scriptInput').value.trim();
+        if (!text) {
+          showStatus('សូមវាយអត្ថបទភាសាខ្មែរជាមុនសិន។', 'warning');
+          $('scriptInput').focus();
+          return;
+        }
+        const style = $('styleInput').value.trim();
+        const model = state.selectedModel;
+        const voice = state.selectedVoice;
+        const mode = resolveApiMode();
+
+        state.isGenerating = true;
+        $('genSpinner').classList.remove('hidden');
+        $('genLabel').textContent = 'កំពុងបង្កើតសម្លេង...';
+        $('btnGenerate').disabled = true;
+        hideStatus();
+
+        try {
+          let wavBytes;
+          if (mode === 'interactions') {
+            const part = { type: 'text', text };
+            if (style) {
+              part.annotations = [{ type: 'speech_metadata', style }];
+            }
+            wavBytes = await callInteractionsTTS({
+              model,
+              parts: [part],
+              speechConfig: [{ voice }]
+            });
+          } else {
+            const promptText = style ? `Read in this style (${style}): ${text}` : text;
+            wavBytes = await callGenerateContentTTS({
+              model,
+              text: promptText,
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+              }
+            });
+          }
+
+          const kb = (wavBytes.byteLength / 1024).toFixed(1);
+          const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+          presentAudioResult({
+            wavBytes,
+            title: `${voice} · ${findVoice(voice).km || style || 'TTS'}`,
+            meta: `${model} · ${kb} KB · WAV`,
+            snippet: text,
+            filename: `khmer-tts-${voice.toLowerCase()}-${stamp}.wav`
+          });
+          showStatus('បង្កើតសម្លេងបានជោគជ័យ!', 'success');
+        } catch (err) {
+          handleFetchError(err);
+        } finally {
+          state.isGenerating = false;
+          $('genSpinner').classList.add('hidden');
+          $('genLabel').textContent = 'បង្កើតសម្លេង (Generate WAV)';
+          $('btnGenerate').disabled = false;
+        }
+      }
+
+      async function generateDialogue() {
+        if (state.isGenerating) return;
+        if (!requireApiKey()) return;
+
+        const name1 = $('spk1Name').value.trim() || 'Speaker1';
+        const name2 = $('spk2Name').value.trim() || 'Speaker2';
+        const voice1 = $('spk1Voice').value || 'Kore';
+        const voice2 = $('spk2Voice').value || 'Puck';
+        const validTurns = state.turns.filter((t) => t.text && t.text.trim());
+        if (!validTurns.length) {
+          showStatus('សូមបញ្ចូលឃ្លាសន្ទនាយ៉ាងតិច ១ ឃ្លា។', 'warning');
+          return;
+        }
+
+        const model = state.selectedModel;
+        const mode = resolveApiMode();
+
+        state.isGenerating = true;
+        $('dlgSpinner').classList.remove('hidden');
+        $('dlgLabel').textContent = 'កំពុងបង្កើតសម្លេងសន្ទនា...';
+        $('btnGenerateDialogue').disabled = true;
+        hideStatus();
+
+        try {
+          let wavBytes;
+          if (mode === 'interactions') {
+            const parts = validTurns.map((t) => {
+              const meta = {
+                type: 'speech_metadata',
+                speaker: t.speaker === 1 ? name1 : name2
+              };
+              if (t.style && t.style.trim()) meta.style = t.style.trim();
+              return { type: 'text', text: t.text.trim(), annotations: [meta] };
+            });
+            wavBytes = await callInteractionsTTS({
+              model,
+              parts,
+              speechConfig: {
+                speakers: [
+                  { speaker: name1, voice: voice1 },
+                  { speaker: name2, voice: voice2 }
+                ]
+              }
+            });
+          } else {
+            const scriptLines = validTurns.map((t) => {
+              const spk = t.speaker === 1 ? name1 : name2;
+              const sty = t.style && t.style.trim() ? ` (${t.style.trim()})` : '';
+              return `${spk}${sty}: ${t.text.trim()}`;
+            }).join('\n');
+            wavBytes = await callGenerateContentTTS({
+              model,
+              text: scriptLines,
+              speechConfig: {
+                multiSpeakerVoiceConfig: {
+                  speakerVoiceConfigs: [
+                    { speaker: name1, voiceConfig: { prebuiltVoiceConfig: { voiceName: voice1 } } },
+                    { speaker: name2, voiceConfig: { prebuiltVoiceConfig: { voiceName: voice2 } } }
+                  ]
+                }
+              }
+            });
+          }
+
+          const kb = (wavBytes.byteLength / 1024).toFixed(1);
+          const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+          presentAudioResult({
+            wavBytes,
+            title: `សន្ទនា៖ ${name1} (${voice1}) & ${name2} (${voice2})`,
+            meta: `${model} · ${validTurns.length} ឃ្លា · ${kb} KB · WAV`,
+            snippet: validTurns.map((t) => t.text).join(' / '),
+            filename: `khmer-dialogue-${stamp}.wav`
+          });
+          showStatus('បង្កើតសម្លេងសន្ទនាបានជោគជ័យ!', 'success');
+        } catch (err) {
+          handleFetchError(err);
+        } finally {
+          state.isGenerating = false;
+          $('dlgSpinner').classList.add('hidden');
+          $('dlgLabel').textContent = 'បង្កើតសម្លេងសន្ទនា (Multi-Speaker WAV)';
+          $('btnGenerateDialogue').disabled = false;
+        }
+      }
+
+      async function loadExtendedVoices() {
+        if (!requireApiKey()) return;
+        const btn = $('btnLoadExtendedVoices');
+        btn.disabled = true;
+        btn.textContent = 'កំពុងទាញ...';
+        try {
+          const res = await fetch('https://generativelanguage.googleapis.com/v1beta/voices?type=prebuilt&page_size=200', {
+            headers: { 'x-goog-api-key': state.apiKey }
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) throw new Error(extractErrorMessage(data, res.status));
+
+          const rawVoices = Array.isArray(data?.voices) ? data.voices : [];
+          const prebuiltIds = new Set(PREBUILT_VOICES.map((v) => v.id));
+          state.extendedVoices = rawVoices
+            .filter((v) => v && (v.id || v.name) && !prebuiltIds.has(v.id || v.name))
+            .map((v) => ({
+              id: v.id || v.name,
+              displayName: v.display_name || v.displayName || v.id || v.name,
+              gender: (v.gender || 'neutral').toLowerCase(),
+              style: v.persona || v.pitch || 'Extended',
+              km: v.language_code || v.accent || 'Extended API',
+              use: v.description || (Array.isArray(v.contexts) ? v.contexts.join(', ') : 'Extended Library'),
+              language: v.language_code || '',
+              accent: v.accent || '',
+              source: 'extended'
+            }));
+
+          renderVoiceGrid();
+          renderSpeakerSelects();
+          showStatus(`ទាញបាន Extended Voices ចំនួន ${state.extendedVoices.length} សម្លេង!`, 'success');
+        } catch (err) {
+          handleFetchError(err);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'ទាញ Extended Voices';
+        }
+      }
+
+      async function testKeyAndRefreshModels() {
+        if (!requireApiKey()) return;
+        const btn = $('btnTestKey');
+        btn.disabled = true;
+        btn.textContent = 'កំពុងពិនិត្យ...';
+        try {
+          const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+            headers: { 'x-goog-api-key': state.apiKey }
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) throw new Error(extractErrorMessage(data, res.status));
+
+          const fetched = (data?.models || [])
+            .map((m) => String(m.name || '').replace(/^models\//, ''))
+            .filter((id) => /tts/i.test(id));
+
+          const existingIds = new Set(state.models.map((m) => m.id));
+          let added = 0;
+          fetched.forEach((id) => {
+            if (!existingIds.has(id)) {
+              state.models.push({
+                id,
+                label: id,
+                desc: 'រកឃើញពី Google AI Studio API',
+                api: id.includes('3.8') ? 'interactions' : 'generateContent'
+              });
+              existingIds.add(id);
+              added++;
+            }
+          });
+          renderModels();
+          showStatus(`API Key ត្រឹមត្រូវ! រកឃើញ TTS Models ចំនួន ${fetched.length} (ថ្មី ${added})។`, 'success');
+        } catch (err) {
+          handleFetchError(err);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'សាកល្បង & ទាញ Models';
+        }
+      }
+
+      // ============================================================
+      // Export Standalone HTML (with standalone Chrome/APK theme tokens)
+      // ============================================================
+      function buildStandaloneHtml() {
+        const clone = document.documentElement.cloneNode(true);
+        clone.setAttribute('data-standalone', 'true');
+        const head = clone.querySelector('head');
+        if (head && !clone.querySelector('#standalone-theme')) {
+          const themeStyle = document.createElement('style');
+          themeStyle.id = 'standalone-theme';
+          themeStyle.textContent = `
+:root {
+  color-scheme: light dark;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-border: #e2e8f0;
+  --border: #cbd5e1;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #0f172a;
+  --muted-foreground: #64748b;
+  --placeholder: #94a3b8;
+  --success: #16a34a;
+  --warning: #d97706;
+  --error: #dc2626;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b1120;
+    --foreground: #f1f5f9;
+    --card: #131c31;
+    --card-border: #1e293b;
+    --border: #334155;
+    --primary: #3b82f6;
+    --primary-foreground: #ffffff;
+    --secondary: #1e293b;
+    --secondary-foreground: #f1f5f9;
+    --muted-foreground: #94a3b8;
+    --placeholder: #64748b;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --error: #f87171;
+  }
+}
+body {
+  font-family: "Noto Sans Khmer", "Khmer OS Battambang", "Khmer Sangam MN", system-ui, -apple-system, sans-serif;
+}`;
+          head.appendChild(themeStyle);
+        }
+        // Reset transient preview banners in the standalone copy
+        const noticeEl = clone.querySelector('#sandboxNotice');
+        if (noticeEl) noticeEl.classList.add('hidden');
+        const statusEl = clone.querySelector('#statusBanner');
+        if (statusEl) {
+          statusEl.classList.add('hidden');
+          statusEl.textContent = '';
+        }
+        return '<!DOCTYPE html>\n' + clone.outerHTML;
+      }
+
+      function exportStandaloneHtml() {
+        const html = buildStandaloneHtml();
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'khmer-ai-voice-studio.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showStatus('បានទាញយក khmer-ai-voice-studio.html រួចរាល់។ ប្រសិនបើមិនឃើញឯកសារទាញយក សូមចុច «ចម្លងកូដ HTML» ឬប៊ូតុង </> ខាងលើ។', 'success');
+      }
+
+      async function copyStandaloneHtml() {
+        const html = buildStandaloneHtml();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(html);
+            showStatus('បានចម្លងកូដ HTML ពេញលេញ! រក្សាទុកជា khmer-ai-voice-studio.html រួចបើកក្នុង Chrome។', 'success');
+            return;
+          }
+        } catch (_) {}
+        const ta = document.createElement('textarea');
+        ta.value = html;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+        if (ok) {
+          showStatus('បានចម្លងកូដ HTML ពេញលេញ! រក្សាទុកជា khmer-ai-voice-studio.html រួចបើកក្នុង Chrome។', 'success');
+        } else {
+          showStatus('មិនអាចចម្លងដោយស្វ័យប្រវត្តិបានទេ។ សូមចុចរូប </> ខាងលើ ដើម្បីចម្លងកូដ HTML។', 'warning');
+        }
+      }
+
+      // ============================================================
+      // Init & Event Wiring
+      // ============================================================
+      function init() {
+        detectSandbox();
+
+        // Restore saved preferences
+        state.apiKey = loadSetting(STORAGE_KEYS.apiKey, '');
+        $('apiKeyInput').value = state.apiKey;
+
+        const savedCustom = loadSetting(STORAGE_KEYS.customModels, '');
+        if (savedCustom) {
+          try {
+            const parsed = JSON.parse(savedCustom);
+            if (Array.isArray(parsed)) {
+              const ids = new Set(state.models.map((m) => m.id));
+              parsed.forEach((m) => {
+                if (m && m.id && !ids.has(m.id)) {
+                  state.models.push(m);
+                  ids.add(m.id);
+                }
+              });
+            }
+          } catch (_) {}
+        }
+
+        state.selectedModel = loadSetting(STORAGE_KEYS.model, state.selectedModel);
+        state.selectedVoice = loadSetting(STORAGE_KEYS.voice, state.selectedVoice);
+        state.sampleRate = Number(loadSetting(STORAGE_KEYS.sampleRate, '24000')) || 24000;
+        state.endpointMode = loadSetting(STORAGE_KEYS.endpointMode, 'auto');
+
+        $('sampleRateSelect').value = String(state.sampleRate);
+        $('endpointModeSelect').value = state.endpointMode;
+
+        // Initial render
+        updateKeyStatusUI();
+        renderModels();
+        renderSelectedVoiceBar();
+        renderCharCount();
+        renderTagChips();
+        renderStyleChips();
+        renderSpeakerSelects();
+        $('spk1Voice').value = 'Kore';
+        $('spk2Voice').value = 'Puck';
+        renderDialogueTurns();
+        renderVoiceGrid();
+        renderHistory();
+
+        // Navigation events
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+        $('btnOpenSettings').addEventListener('click', () => switchTab('settings'));
+        $('btnPickVoice').addEventListener('click', () => switchTab('voices'));
+
+        // Studio events
+        $('modelSelect').addEventListener('change', (e) => {
+          state.selectedModel = e.target.value;
+          saveSetting(STORAGE_KEYS.model, state.selectedModel);
+          renderModels();
+          renderTagChips();
+        });
+        $('scriptInput').addEventListener('input', renderCharCount);
+        $('btnClearText').addEventListener('click', () => {
+          $('scriptInput').value = '';
+          renderCharCount();
+          $('scriptInput').focus();
+        });
+        document.querySelectorAll('.sample-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.sample;
+            if (SAMPLES[key]) {
+              $('scriptInput').value = SAMPLES[key];
+              renderCharCount();
+            }
+          });
+        });
+        $('styleInput').addEventListener('input', syncActiveStyleChip);
+        $('btnGenerate').addEventListener('click', generateSingleSpeaker);
+
+        // Player speed & waveform sync
+        document.querySelectorAll('.speed-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const rate = Number(btn.dataset.speed);
+            $('audioPlayer').playbackRate = rate;
+            document.querySelectorAll('.speed-btn').forEach((b) => b.classList.remove('chip-active'));
+            btn.classList.add('chip-active');
+          });
+        });
+        $('audioPlayer').addEventListener('timeupdate', drawWaveform);
+        $('audioPlayer').addEventListener('ended', drawWaveform);
+        window.addEventListener('themechange', drawWaveform);
+        window.addEventListener('resize', () => {
+          if (state.waveformPeaks && !$('playerCard').classList.contains('hidden')) {
+            drawWaveform();
+          }
+        });
+
+        // Dialogue events
+        $('spk1Name').addEventListener('input', renderDialogueTurns);
+        $('spk2Name').addEventListener('input', renderDialogueTurns);
+        $('btnAddTurn').addEventListener('click', () => {
+          const last = state.turns[state.turns.length - 1];
+          state.turns.push({ speaker: last && last.speaker === 1 ? 2 : 1, text: '', style: '' });
+          renderDialogueTurns();
+        });
+        $('btnGenerateDialogue').addEventListener('click', generateDialogue);
+
+        // Voice Library events
+        $('voiceSearch').addEventListener('input', (e) => {
+          state.voiceSearch = e.target.value;
+          renderVoiceGrid();
+        });
+        document.querySelectorAll('.filter-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.genderFilter = btn.dataset.filter;
+            document.querySelectorAll('.filter-chip').forEach((b) => b.classList.remove('chip-active'));
+            btn.classList.add('chip-active');
+            renderVoiceGrid();
+          });
+        });
+        $('btnLoadExtendedVoices').addEventListener('click', loadExtendedVoices);
+        $('btnUseCustomVoice').addEventListener('click', () => {
+          const id = $('customVoiceInput').value.trim();
+          if (!id) {
+            showStatus('សូមបញ្ចូល Custom Voice ID (ឧ. voice_...)។', 'warning');
+            return;
+          }
+          state.selectedVoice = id;
+          saveSetting(STORAGE_KEYS.voice, id);
+          renderSelectedVoiceBar();
+          renderVoiceGrid();
+          showStatus(`បានកំណត់ Custom Voice: ${id}`, 'success');
+          switchTab('studio');
+        });
+
+        // History events
+        $('btnClearHistory').addEventListener('click', () => {
+          state.history.forEach((h) => {
+            try { URL.revokeObjectURL(h.url); } catch (_) {}
+          });
+          state.history = [];
+          renderHistory();
+        });
+
+        // Settings events
+        $('btnToggleKey').addEventListener('click', () => {
+          const inp = $('apiKeyInput');
+          const showing = inp.type === 'text';
+          inp.type = showing ? 'password' : 'text';
+          $('btnToggleKey').textContent = showing ? 'បង្ហាញ' : 'លាក់';
+        });
+        $('btnSaveKey').addEventListener('click', () => {
+          state.apiKey = $('apiKeyInput').value.trim();
+          saveSetting(STORAGE_KEYS.apiKey, state.apiKey);
+          updateKeyStatusUI();
+          showStatus(state.apiKey ? 'បានរក្សាទុក API Key ដោយជោគជ័យ។' : 'បានសម្អាត API Key។', 'success');
+        });
+        $('btnClearKey').addEventListener('click', () => {
+          state.apiKey = '';
+          $('apiKeyInput').value = '';
+          saveSetting(STORAGE_KEYS.apiKey, '');
+          updateKeyStatusUI();
+          showStatus('បានលុប API Key ចេញពីឧបករណ៍នេះ។', 'info');
+        });
+        $('btnTestKey').addEventListener('click', () => {
+          state.apiKey = $('apiKeyInput').value.trim();
+          saveSetting(STORAGE_KEYS.apiKey, state.apiKey);
+          updateKeyStatusUI();
+          testKeyAndRefreshModels();
+        });
+        $('btnAddCustomModel').addEventListener('click', () => {
+          const id = $('customModelInput').value.trim();
+          if (!id) return;
+          if (!state.models.some((m) => m.id === id)) {
+            const customModel = {
+              id,
+              label: id,
+              desc: 'Custom Model',
+              api: id.includes('3.8') ? 'interactions' : 'generateContent'
+            };
+            state.models.push(customModel);
+            const savedCustoms = state.models.filter((m) => !DEFAULT_MODELS.some((d) => d.id === m.id));
+            saveSetting(STORAGE_KEYS.customModels, JSON.stringify(savedCustoms));
+          }
+          state.selectedModel = id;
+          saveSetting(STORAGE_KEYS.model, id);
+          $('customModelInput').value = '';
+          renderModels();
+          renderTagChips();
+          showStatus(`បានបន្ថែម និងជ្រើស Model ${id}។`, 'success');
+        });
+        $('sampleRateSelect').addEventListener('change', (e) => {
+          state.sampleRate = Number(e.target.value) || 24000;
+          saveSetting(STORAGE_KEYS.sampleRate, state.sampleRate);
+        });
+        $('endpointModeSelect').addEventListener('change', (e) => {
+          state.endpointMode = e.target.value;
+          saveSetting(STORAGE_KEYS.endpointMode, state.endpointMode);
+          renderModels();
+          renderTagChips();
+        });
+        $('btnExportHtml').addEventListener('click', exportStandaloneHtml);
+        $('btnNoticeExport').addEventListener('click', exportStandaloneHtml);
+        $('btnNoticeCopyHtml').addEventListener('click', copyStandaloneHtml);
+        $('btnNoticeTestPlayer').addEventListener('click', playLocalTestTone);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
