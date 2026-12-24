@@ -123,10 +123,21 @@ public class MainActivity extends Activity {
 
         // Silent OTA check on startup if configured & enabled
         if (prefs.getBoolean(KEY_AUTO_UPDATE, true)) {
-            String url = prefs.getString(KEY_UPDATE_URL, "").trim();
+            String url = getEffectiveUpdateUrl();
             if (!url.isEmpty()) {
                 mainHandler.postDelayed(() -> checkForUpdatesAsync(url, false), 1500);
             }
+        }
+    }
+
+    private String getEffectiveUpdateUrl() {
+        String saved = prefs.getString(KEY_UPDATE_URL, "").trim();
+        if (!saved.isEmpty()) return saved;
+        try {
+            String def = getString(R.string.default_update_url);
+            return def != null ? def.trim() : "";
+        } catch (Exception e) {
+            return "";
         }
     }
 
@@ -473,7 +484,7 @@ public class MainActivity extends Activity {
                 JSONObject o = new JSONObject();
                 o.put("versionCode", getAppVersionCode());
                 o.put("versionName", getAppVersionName());
-                o.put("updateUrl", prefs.getString(KEY_UPDATE_URL, ""));
+                o.put("updateUrl", getEffectiveUpdateUrl());
                 o.put("autoUpdate", prefs.getBoolean(KEY_AUTO_UPDATE, true));
                 o.put("webSource", prefs.getString(KEY_WEB_SOURCE, "bundled"));
                 o.put("webHash", prefs.getString(KEY_WEB_HASH, ""));
@@ -493,7 +504,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void checkForUpdates(boolean manual) {
-            String url = prefs.getString(KEY_UPDATE_URL, "").trim();
+            String url = getEffectiveUpdateUrl();
             if (url.isEmpty()) {
                 notifyWebOta("សូមបញ្ចូល Update URL ជាមុនសិន។", "warning");
                 return;

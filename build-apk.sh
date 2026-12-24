@@ -29,8 +29,21 @@ mkdir -p "$WORK_DIR/gen" "$WORK_DIR/classes" "$WORK_DIR/dex" "$WORK_DIR/assets/w
 echo "==> Copying web bundle into APK assets..."
 cp -r "$WEB_DIR"/* "$WORK_DIR/assets/web/"
 
+echo "==> Preparing Android resources..."
+cp -r "$SRC_DIR/res" "$WORK_DIR/res"
+if [ -n "${DEFAULT_UPDATE_URL:-}" ]; then
+  ESCAPED_URL="$(python3 -c 'import html, os; print(html.escape(os.environ["DEFAULT_UPDATE_URL"]))')"
+  cat > "$WORK_DIR/res/values/config.xml" << EOF
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="default_update_url">$ESCAPED_URL</string>
+</resources>
+EOF
+  echo "==> Baked default_update_url: $DEFAULT_UPDATE_URL"
+fi
+
 echo "==> Compiling Android resources with aapt2..."
-"$BT/aapt2" compile --dir "$SRC_DIR/res" -o "$WORK_DIR/res.zip"
+"$BT/aapt2" compile --dir "$WORK_DIR/res" -o "$WORK_DIR/res.zip"
 
 echo "==> Linking resources and generating R.java..."
 "$BT/aapt2" link \
