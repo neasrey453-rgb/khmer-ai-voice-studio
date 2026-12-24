@@ -408,22 +408,34 @@
       </div>
 
       <!-- Generate Controls -->
-      <div class="flex flex-wrap gap-2">
-        <button id="btnGenerateSrt" type="button"
-          class="flex-1 min-w-[200px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold py-3.5 px-4 text-sm cursor-pointer transition hover:opacity-95 km-text">
-          <span id="srtSpinner" class="hidden flex items-center gap-1">
-            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
-          </span>
-          <span id="srtGenLabel">បង្កើតសម្លេង SRT (Merged WAV)</span>
-        </button>
-        <button id="btnCancelSrt" type="button"
-          class="hidden px-4 py-3.5 rounded-2xl border border-[var(--error)] bg-[var(--card)] text-[var(--error)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
-          បញ្ឈប់
-        </button>
-        <button id="btnDemoSrt" type="button"
-          class="px-4 py-3.5 rounded-2xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
-          សាកល្បង Demo
-        </button>
+      <div class="space-y-2">
+        <div class="flex flex-wrap gap-2">
+          <button id="btnGenerateSrtOneCall" type="button"
+            class="flex-1 min-w-[200px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold py-3.5 px-4 text-sm cursor-pointer transition hover:opacity-95 km-text">
+            <span id="srtOneCallSpinner" class="hidden flex items-center gap-1">
+              <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            </span>
+            <span id="srtOneCallLabel">⚡ បង្កើត 1-Call (សន្សំ Quota)</span>
+          </button>
+          <button id="btnGenerateSrt" type="button"
+            class="flex-1 min-w-[180px] flex items-center justify-center gap-2 rounded-2xl border border-[var(--primary)] bg-[var(--card)] text-[var(--primary)] font-semibold py-3.5 px-4 text-sm cursor-pointer transition hover:opacity-95 km-text">
+            <span id="srtSpinner" class="hidden flex items-center gap-1">
+              <span class="eq-bar" style="background: var(--primary);"></span><span class="eq-bar" style="background: var(--primary);"></span><span class="eq-bar" style="background: var(--primary);"></span><span class="eq-bar" style="background: var(--primary);"></span>
+            </span>
+            <span id="srtGenLabel">Sync តាមម៉ោង SRT</span>
+          </button>
+          <button id="btnCancelSrt" type="button"
+            class="hidden px-4 py-3.5 rounded-2xl border border-[var(--error)] bg-[var(--card)] text-[var(--error)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+            បញ្ឈប់
+          </button>
+          <button id="btnDemoSrt" type="button"
+            class="px-4 py-3.5 rounded-2xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+            សាកល្បង Demo
+          </button>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] km-text">
+          <strong>⚡ 1-Call:</strong> ផ្ញើគ្រប់ឃ្លា SRT ក្នុង <strong>1 Request</strong> (ស័ក្តិសម Free Tier 10/ថ្ងៃ · លឿន ~10–20s · សម្លេងរលូនស្មើ)។ <strong>Sync តាមម៉ោង SRT:</strong> តម្រឹមតាម millisecond ឃ្លាមួយៗ (ណែនាំ Paid Tier)។
+        </p>
       </div>
 
       <!-- Batch Progress Bar -->
@@ -2674,6 +2686,10 @@
         };
       }
 
+      function isDailyQuotaMessage(msg) {
+        return /per day|daily|rpd|requests per day/i.test(String(msg || ''));
+      }
+
       async function callSingleTtsSilent(text, voice, style, modelOverride, cooldownState) {
         const req = buildSinglePayloadFor(text, resolveSafeVoice(voice), style, modelOverride);
         let lastErr = null;
@@ -2694,6 +2710,10 @@
           if (!res.ok) {
             const msg = data.error?.message || `HTTP ${res.status}`;
             lastErr = new Error(msg);
+            if (res.status === 429 && isDailyQuotaMessage(msg)) {
+              lastErr.isDailyQuota = true;
+              throw lastErr;
+            }
             const isRetryable = res.status === 429 || res.status >= 500;
             if (isRetryable && attempt < 2) {
               const delay = (res.status === 429 ? 1800 : 1000) * (attempt + 1) + Math.floor(Math.random() * 450);
@@ -2877,13 +2897,140 @@
         }
       }
 
-      function setSrtBusy(busy) {
+      function setSrtBusy(busy, mode) {
         srtState.running = busy;
+        const oneBtn = $('btnGenerateSrtOneCall');
+        const oneSp = $('srtOneCallSpinner');
+        const oneLbl = $('srtOneCallLabel');
+        if (oneBtn) oneBtn.disabled = busy;
         $('btnGenerateSrt').disabled = busy;
         $('btnDemoSrt').disabled = busy;
-        $('srtSpinner').classList.toggle('hidden', !busy);
-        $('btnCancelSrt').classList.toggle('hidden', !busy);
-        $('srtGenLabel').textContent = busy ? 'កំពុងបង្កើតសម្លេង SRT...' : 'បង្កើតសម្លេង SRT (Merged WAV)';
+        const isOne = busy && mode === 'onecall';
+        const isBatch = busy && mode !== 'onecall';
+        if (oneSp) oneSp.classList.toggle('hidden', !isOne);
+        if (oneLbl) oneLbl.textContent = isOne ? 'កំពុងបង្កើត 1-Call...' : '⚡ បង្កើត 1-Call (សន្សំ Quota)';
+        $('srtSpinner').classList.toggle('hidden', !isBatch);
+        $('btnCancelSrt').classList.toggle('hidden', !isBatch);
+        $('srtGenLabel').textContent = isBatch ? 'កំពុងបង្កើត SRT...' : 'Sync តាមម៉ោង SRT';
+      }
+
+      function buildOneCallSrtChunks(cues, maxChars = 7000) {
+        const chunks = [];
+        let buf = '';
+        let prevEnd = null;
+        for (const c of cues) {
+          const text = String(c.text || '').trim();
+          if (!text) continue;
+          let glue = '';
+          if (buf) {
+            const gap = prevEnd !== null ? c.startMs - prevEnd : 0;
+            if (gap >= 1400) glue = ' <long pause> ';
+            else if (gap >= 600) glue = ' <short pause> ';
+            else glue = ' ';
+          }
+          if (buf && (buf.length + glue.length + text.length > maxChars)) {
+            chunks.push(buf.trim());
+            buf = text;
+          } else {
+            buf += glue + text;
+          }
+          prevEnd = c.endMs;
+        }
+        if (buf.trim()) chunks.push(buf.trim());
+        return chunks;
+      }
+
+      function concatWavList(wavList, gapMs = 250) {
+        if (wavList.length === 1) return { wavBytes: wavList[0], durationSec: parseWavToFloatMono(wavList[0]).samples.length / Math.max(1, parseWavToFloatMono(wavList[0]).sampleRate) };
+        const sr = 24000;
+        const gapSamples = Math.round((Math.max(0, gapMs) * sr) / 1000);
+        const parts = wavList.map(w => {
+          const d = parseWavToFloatMono(w);
+          return resampleTo24kMono(d.samples, d.sampleRate);
+        });
+        const total = parts.reduce((acc, p, idx) => acc + p.length + (idx < parts.length - 1 ? gapSamples : 0), 0);
+        const out = new Int16Array(Math.max(sr, total));
+        let off = 0;
+        for (let i = 0; i < parts.length; i++) {
+          const p = parts[i];
+          for (let j = 0; j < p.length; j++) {
+            out[off + j] = Math.round(Math.max(-1, Math.min(1, p[j])) * 32767);
+          }
+          off += p.length + gapSamples;
+        }
+        return { wavBytes: wrapPcmToWav(new Uint8Array(out.buffer), sr, 1, 16), durationSec: total / sr };
+      }
+
+      async function runSrtOneCall() {
+        if (srtState.running) return;
+        if (!srtState.cues.length) parseSrtFromInput(false);
+        if (!srtState.cues.length) {
+          return showStatus('សូម Upload ឯកសារ .srt ឬ Paste អត្ថបទ SRT ជាមុនសិន។', 'warning');
+        }
+        if (!state.apiKey.trim()) {
+          switchTab('settings');
+          return showStatus('សូមបញ្ចូល Google AI Studio API Key ជាមុនសិន។', 'warning');
+        }
+
+        const voice = resolveSafeVoice($('srtVoiceSelect').value);
+        const style = $('srtStyleInput').value.trim();
+        const srtModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
+        const chunks = buildOneCallSrtChunks(srtState.cues, 7000);
+        const startedAt = performance.now();
+        const elapsedSec = () => ((performance.now() - startedAt) / 1000).toFixed(1);
+
+        srtState.cancelled = false;
+        setSrtBusy(true, 'onecall');
+        hideStatus();
+        setSrtProgress(15, chunks.length === 1
+          ? `កំពុងបង្កើត ${srtState.cues.length} ឃ្លា ក្នុង 1 Request...`
+          : `កំពុងបង្កើត ${chunks.length} ផ្នែក (សន្សំ Quota)...`);
+
+        try {
+          const wavs = [];
+          for (let i = 0; i < chunks.length; i++) {
+            if (chunks.length > 1) {
+              setSrtProgress(Math.round((i / chunks.length) * 90) + 5, `កំពុងបង្កើតផ្នែក ${i + 1}/${chunks.length} · ${elapsedSec()}s`);
+            }
+            const wav = await callSingleTtsSilent(chunks[i], voice, style, srtModel);
+            wavs.push(wav);
+          }
+          setSrtProgress(96, 'កំពុងរៀបចំឯកសារ WAV...');
+          const merged = concatWavList(wavs, 250);
+          const took = elapsedSec();
+          await presentAudio(
+            merged.wavBytes,
+            `SRT 1-Call (${srtState.cues.length} ឃ្លា)`,
+            `${voice} · ${srtModel} · ${chunks.length} call(s) · ${took}s`,
+            `khmer-srt-1call-${Date.now()}.wav`,
+            'srt'
+          );
+          pushHistory({
+            mode: 'srt',
+            title: `SRT 1-Call (${srtState.cues.length} ឃ្លា)`,
+            text: srtState.cues.map(c => c.text).join(' | ').slice(0, 300),
+            style,
+            model: srtModel,
+            voice,
+            duration: formatDuration(merged.durationSec)
+          }, merged.wavBytes);
+          setSrtProgress(100, `រួចរាល់ 1-Call! ${srtState.cues.length} ឃ្លា · ${took}s (${chunks.length} call)`);
+          showStatus(`បង្កើត 1-Call ជោគជ័យ! (${chunks.length} Request · ${took}s · ${formatDuration(merged.durationSec)})`, 'success');
+          els.audioPlayer.play().catch(() => {});
+        } catch (err) {
+          const msg = err.message || String(err);
+          setSrtProgress(0, 'បរាជ័យ — ' + msg);
+          if (/failed to fetch/i.test(msg)) {
+            els.sandboxNotice.classList.remove('hidden');
+          }
+          if (err.isDailyQuota) {
+            showStatus(`អស់ Quota ប្រចាំថ្ងៃសម្រាប់ ${srtModel} ហើយ! សាកប្តូរទៅ Model ផ្សេង (Flash TTS) ឬបើក Paid Billing។`, 'error');
+          } else {
+            showStatus('កំហុស 1-Call៖ ' + msg, 'error');
+          }
+        } finally {
+          setSrtBusy(false);
+        }
       }
 
       let srtRenderQueued = false;
@@ -2916,6 +3063,7 @@
         let okCount = 0;
         let failCount = 0;
         let doneCount = 0;
+        let hitDailyQuota = false;
 
         for (const c of srtState.cues) {
           if (c.status === 'done' && srtState.cueAudios.has(c.uid)) {
@@ -2933,7 +3081,7 @@
         const elapsedSec = () => ((performance.now() - startedAt) / 1000).toFixed(1);
 
         srtState.cancelled = false;
-        setSrtBusy(true);
+        setSrtBusy(true, 'batch');
         hideStatus();
 
         const updateBatchProgress = () => {
@@ -2961,7 +3109,10 @@
               c.status = 'error';
               c.error = err.message || String(err);
               failCount++;
-              if (/failed to fetch/i.test(c.error)) {
+              if (err.isDailyQuota) {
+                hitDailyQuota = true;
+                srtState.cancelled = true;
+              } else if (/failed to fetch/i.test(c.error)) {
                 els.sandboxNotice.classList.remove('hidden');
                 srtState.cancelled = true;
               }
@@ -2984,14 +3135,21 @@
             const took = elapsedSec();
             setSrtProgress(100, `រួចរាល់! ${okCount}/${total} ឃ្លា ក្នុង ${took}s (${concurrency}x)${failCount ? ` · បរាជ័យ ${failCount}` : ''}`);
             showStatus(
-              failCount
-                ? `បង្កើតបាន ${okCount}/${total} ឃ្លា ក្នុង ${took}s (${failCount} ឃ្លាមានកំហុស — ចុច «បង្កើតឃ្លានេះ» ដើម្បី Retry)`
-                : `រួចរាល់លឿន! បង្កើត & បញ្ចូលសម្លេង SRT ទាំង ${okCount} ឃ្លា ក្នុង ${took}s!`,
-              failCount ? 'warning' : 'success'
+              hitDailyQuota
+                ? `អស់ Quota ប្រចាំថ្ងៃ (Free Tier 10/ថ្ងៃ) — បានបញ្ឈប់ភ្លាម (${okCount}/${total} ឃ្លា)។ សូមប្រើប៊ូតុង «⚡ បង្កើត 1-Call» ឬប្តូរ Model!`
+                : failCount
+                  ? `បង្កើតបាន ${okCount}/${total} ឃ្លា ក្នុង ${took}s (${failCount} ឃ្លាមានកំហុស — ចុច «បង្កើតឃ្លានេះ» ដើម្បី Retry)`
+                  : `រួចរាល់លឿន! បង្កើត & បញ្ចូលសម្លេង SRT ទាំង ${okCount} ឃ្លា ក្នុង ${took}s!`,
+              failCount || hitDailyQuota ? 'warning' : 'success'
             );
           } else {
-            setSrtProgress(0, 'បរាជ័យ — មិនមានឃ្លាណាមួយត្រូវបានបង្កើតទេ');
-            showStatus('មិនអាចបង្កើតសម្លេង SRT បានទេ។ សូមពិនិត្យ API Key ឬអ៊ីនធឺណិត។', 'error');
+            setSrtProgress(0, hitDailyQuota ? 'អស់ Quota ប្រចាំថ្ងៃ — បានបញ្ឈប់ភ្លាម' : 'បរាជ័យ — មិនមានឃ្លាណាមួយត្រូវបានបង្កើតទេ');
+            showStatus(
+              hitDailyQuota
+                ? `អស់ Quota ប្រចាំថ្ងៃសម្រាប់ ${srtModel}! សូមប្តូរទៅ Model ផ្សេង ហើយចុច «⚡ បង្កើត 1-Call»។`
+                : 'មិនអាចបង្កើតសម្លេង SRT បានទេ។ សូមពិនិត្យ API Key ឬអ៊ីនធឺណិត។',
+              'error'
+            );
           }
         } finally {
           setSrtBusy(false);
@@ -3087,6 +3245,8 @@
           });
         }
 
+        const oneCallBtn = $('btnGenerateSrtOneCall');
+        if (oneCallBtn) oneCallBtn.addEventListener('click', runSrtOneCall);
         $('btnGenerateSrt').addEventListener('click', runSrtBatch);
         $('btnCancelSrt').addEventListener('click', () => {
           srtState.cancelled = true;
