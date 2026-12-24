@@ -105,6 +105,10 @@
         class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
         សន្ទនា ២ នាក់
       </button>
+      <button type="button" role="tab" data-tab="srt" aria-selected="false"
+        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
+        SRT ជាសម្លេង
+      </button>
       <button type="button" role="tab" data-tab="voices" aria-selected="false"
         class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
         បណ្ណាល័យសម្លេង
@@ -2061,7 +2065,7 @@
           pCard.classList.add('hidden');
           if (studioSlot) studioSlot.appendChild(pCard);
         }
-        ['studio', 'dialogue', 'voices', 'history', 'settings'].forEach(t => {
+        ['studio', 'dialogue', 'srt', 'voices', 'history', 'settings'].forEach(t => {
           const sec = clone.querySelector('#tab-' + t);
           if (sec) sec.classList.toggle('hidden', t !== 'studio');
         });
