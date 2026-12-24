@@ -44,6 +44,17 @@ EOF
   echo "==> Baked default_update_url: $DEFAULT_UPDATE_URL"
 fi
 
+echo "==> Preparing AndroidManifest.xml with versionCode=$VERSION_CODE versionName=$VERSION_NAME..."
+python3 - "$SRC_DIR/AndroidManifest.xml" "$WORK_DIR/AndroidManifest.xml" "$VERSION_CODE" "$VERSION_NAME" << 'PY'
+import re, sys
+src, dst, vcode, vname = sys.argv[1:5]
+txt = open(src, encoding="utf-8").read()
+txt, n1 = re.subn(r'android:versionCode="[^"]*"', f'android:versionCode="{vcode}"', txt, count=1)
+txt, n2 = re.subn(r'android:versionName="[^"]*"', f'android:versionName="{vname}"', txt, count=1)
+assert n1 == 1 and n2 == 1, f"Failed to patch version attributes ({n1}, {n2})"
+open(dst, "w", encoding="utf-8").write(txt)
+PY
+
 echo "==> Compiling Android resources with aapt2..."
 "$BT/aapt2" compile --dir "$WORK_DIR/res" -o "$WORK_DIR/res.zip"
 
@@ -51,7 +62,7 @@ echo "==> Linking resources and generating R.java..."
 "$BT/aapt2" link \
   -o "$WORK_DIR/app-unsigned.apk" \
   -I "$ANDROID_JAR" \
-  --manifest "$SRC_DIR/AndroidManifest.xml" \
+  --manifest "$WORK_DIR/AndroidManifest.xml" \
   --version-code "$VERSION_CODE" \
   --version-name "$VERSION_NAME" \
   --java "$WORK_DIR/gen" \
@@ -100,6 +111,14 @@ fi
 
 echo "==> Verifying APK signature..."
 "$BT/apksigner" verify --print-certs "$OUT_DIR/$APK_NAME"
+
+echo "==> Verifying APK version metadata..."
+BADGING="$("$BT/aapt2" dump badging "$OUT_DIR/$APK_NAME" | head -n 1)"
+echo "$BADGING"
+if ! echo "$BADGING" | grep -q "versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"; then
+  echo "ERROR: Built APK version metadata does not match $VERSION_CODE / $VERSION_NAME" >&2
+  exit 1
+fi
 
 echo "==> Generating version.json manifest..."
 WEB_HASH="$(sha256sum "$ROOT_DIR/index.html" | awk '{print $1}')"

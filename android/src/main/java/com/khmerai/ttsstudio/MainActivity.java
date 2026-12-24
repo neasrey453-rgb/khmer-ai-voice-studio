@@ -381,16 +381,17 @@ public class MainActivity extends Activity {
                     // Check Web OTA update
                     if (!webUrl.isEmpty() && webUrl.startsWith("https://")) {
                         String curHash = prefs.getString(KEY_WEB_HASH, "");
-                        if (!remoteWebHash.isEmpty() && remoteWebHash.equals(curHash)
-                                && "ota".equals(prefs.getString(KEY_WEB_SOURCE, "bundled"))) {
-                            if (manual) notifyWebOta("កូដរបស់អ្នកថ្មីបំផុតរួចហើយ (" + remoteWebHash + ")", "success");
+                        String source = prefs.getString(KEY_WEB_SOURCE, "bundled");
+                        String effectiveHash = "ota".equals(source) ? curHash : getBundledIndexHash();
+                        if (!remoteWebHash.isEmpty() && remoteWebHash.equals(effectiveHash)) {
+                            if (manual) notifyWebOta("កម្មវិធីរបស់អ្នកថ្មីបំផុតរួចហើយ (v" + getAppVersionName() + ")", "success");
                             return;
                         }
                         byte[] htmlBytes = httpGetBytes(webUrl);
                         String computed = sha256Hex(htmlBytes);
                         String tag = remoteWebHash.isEmpty() ? computed : remoteWebHash;
-                        if (tag.equals(curHash) && "ota".equals(prefs.getString(KEY_WEB_SOURCE, "bundled"))) {
-                            if (manual) notifyWebOta("កូដរបស់អ្នកថ្មីបំផុតរួចហើយ!", "success");
+                        if (computed.equals(effectiveHash) || (tag.equals(curHash) && "ota".equals(source))) {
+                            if (manual) notifyWebOta("កម្មវិធីរបស់អ្នកថ្មីបំផុតរួចហើយ (v" + getAppVersionName() + ")", "success");
                             return;
                         }
                         saveOtaHtmlAndReload(htmlBytes, tag);
@@ -405,8 +406,9 @@ public class MainActivity extends Activity {
 
                 // Case 2: Direct HTML file URL (raw index.html)
                 String hash = sha256Hex(body);
-                String curHash = prefs.getString(KEY_WEB_HASH, "");
-                if (hash.equals(curHash) && "ota".equals(prefs.getString(KEY_WEB_SOURCE, "bundled"))) {
+                String source = prefs.getString(KEY_WEB_SOURCE, "bundled");
+                String effectiveHash = "ota".equals(source) ? prefs.getString(KEY_WEB_HASH, "") : getBundledIndexHash();
+                if (hash.equals(effectiveHash)) {
                     if (manual) notifyWebOta("កូដរបស់អ្នកថ្មីបំផុតរួចហើយ (hash: " + hash.substring(0, 8) + ")", "success");
                     return;
                 }
@@ -419,9 +421,23 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private String getBundledIndexHash() {
+        try (InputStream is = getAssets().open("web/index.html");
+             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+            return sha256Hex(bos.toByteArray());
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     private void promptApkUpdate(String versionName, int versionCode, String apkUrl, String notes) {
+        notifyWebOta("មាន APK ថ្មី v" + versionName + " (#" + versionCode + ")", "info");
         if (isFinishing()) return;
-        String msg = "មានកំណែ APK ថ្មី v" + versionName + " (#" + versionCode + ")";
+        String msg = "មានកំណែ APK ថ្មី v" + versionName + " (#" + versionCode + ")\n"
+                + "កំណែបច្ចុប្បន្ន៖ v" + getAppVersionName() + " (#" + getAppVersionCode() + ")";
         if (!notes.isEmpty()) msg += "\n\n" + notes;
         new AlertDialog.Builder(this)
                 .setTitle("មាន Update APK ថ្មី!")
@@ -429,6 +445,34 @@ public class MainActivity extends Activity {
                 .setPositiveButton("ទាញយក & ដំឡើង", (d, w) -> downloadAndInstallApk(apkUrl))
                 .setNegativeButton("ពេលក្រោយ", null)
                 .show();
+    }
+
+    private HttpURLConnection openWithRedirects(String urlStr, int timeoutRead) throws IOException {
+        String current = urlStr;
+        for (int i = 0; i < 6; i++) {
+            HttpURLConnection conn = (HttpURLConnection) new URL(current).openConnection();
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(timeoutRead);
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            conn.setRequestProperty("User-Agent", "KhmerAITTSStudio/" + getAppVersionName());
+            int code = conn.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_SEE_OTHER || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) throw new IOException("Empty redirect");
+                current = new URL(new URL(current), loc).toString();
+                if (!current.startsWith("https://")) throw new IOException("Blocked non-HTTPS redirect");
+                continue;
+            }
+            if (code < 200 || code >= 300) {
+                conn.disconnect();
+                throw new IOException("HTTP " + code);
+            }
+            return conn;
+        }
+        throw new IOException("Too many redirects");
     }
 
     private void downloadAndInstallApk(String apkUrl) {
@@ -448,26 +492,32 @@ public class MainActivity extends Activity {
                 File apk = new File(dir, "khmer-tts-update.apk");
                 if (apk.exists()) apk.delete();
 
-                conn = (HttpURLConnection) new URL(apkUrl).openConnection();
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(60000);
-                conn.setInstanceFollowRedirects(true);
-                int code = conn.getResponseCode();
-                if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+                String sep = apkUrl.contains("?") ? "&" : "?";
+                conn = openWithRedirects(apkUrl + sep + "_t=" + System.currentTimeMillis(), 60000);
 
                 try (InputStream is = conn.getInputStream();
                      FileOutputStream fos = new FileOutputStream(apk)) {
                     byte[] buf = new byte[16384];
                     int n;
                     while ((n = is.read(buf)) != -1) fos.write(buf, 0, n);
+                    fos.flush();
+                }
+
+                if (apk.length() < 50000) {
+                    throw new IOException("ឯកសារ APK តូចខុសប្រក្រតី (" + apk.length() + " bytes)");
                 }
 
                 mainHandler.post(() -> {
-                    Uri contentUri = ApkFileProvider.getUriForFile(this, apk);
-                    Intent install = new Intent(Intent.ACTION_VIEW);
-                    install.setDataAndType(contentUri, "application/vnd.android.package-archive");
-                    install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(install);
+                    try {
+                        Uri contentUri = ApkFileProvider.getUriForFile(this, apk);
+                        Intent install = new Intent(Intent.ACTION_VIEW);
+                        install.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(install);
+                        notifyWebOta("កំពុងបើកផ្ទាំងដំឡើង APK...", "success");
+                    } catch (Exception e) {
+                        notifyWebOta("បើកផ្ទាំងដំឡើងមិនបានទេ៖ " + e.getMessage(), "error");
+                    }
                 });
             } catch (Exception e) {
                 notifyWebOta("ទាញយក APK មិនបានទេ៖ " + e.getMessage(), "error");
