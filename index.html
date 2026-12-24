@@ -1343,15 +1343,32 @@
         });
       }
 
+      function resolveSafeVoice(candidate) {
+        const v = String(candidate || '').trim();
+        if (v) return v;
+        const sv = String(state.selectedVoice || '').trim();
+        if (sv) return sv;
+        return 'Kore';
+      }
+
       function renderSpeakerSelects() {
         const voices = getAllVoices();
-        const prev1 = els.spk1Voice.value || 'Kore';
-        const prev2 = els.spk2Voice.value || 'Puck';
-        const makeOpts = (selected) => voices.map(v =>
-          `<option value="${escapeHtml(v.id)}" ${v.id === selected ? 'selected' : ''}>${escapeHtml(v.name)} (${genderLabel(v.gender)} · ${escapeHtml(v.tone)})</option>`
-        ).join('');
+        const prev1 = resolveSafeVoice(els.spk1Voice.value || 'Kore');
+        const prev2 = resolveSafeVoice(els.spk2Voice.value || 'Puck');
+        const srtSel = $('srtVoiceSelect');
+        const prevSrt = resolveSafeVoice(srtSel && srtSel.value);
+        const makeOpts = (selected) => {
+          const hasSelected = voices.some(v => v.id === selected);
+          const list = hasSelected
+            ? voices
+            : [{ id: selected, name: selected, gender: 'custom', tone: 'Custom' }, ...voices];
+          return list.map(v =>
+            `<option value="${escapeHtml(v.id)}" ${v.id === selected ? 'selected' : ''}>${escapeHtml(v.name)} (${genderLabel(v.gender)} · ${escapeHtml(v.tone)})</option>`
+          ).join('');
+        };
         els.spk1Voice.innerHTML = makeOpts(prev1);
         els.spk2Voice.innerHTML = makeOpts(prev2);
+        if (srtSel) srtSel.innerHTML = makeOpts(prevSrt);
       }
 
       function renderDialogueTurns() {
@@ -2595,6 +2612,7 @@
       }
 
       function buildSinglePayloadFor(text, voice, style) {
+        const safeVoice = resolveSafeVoice(voice);
         const modelInfo = getModelInfo(state.selectedModel);
         if (modelInfo.api === 'interactions') {
           const annotation = { type: 'speech_metadata' };
@@ -2612,7 +2630,7 @@
                 }]
               }],
               response_format: { type: 'audio' },
-              generation_config: { speech_config: [{ voice }] }
+              generation_config: { speech_config: [{ voice: safeVoice }] }
             }
           };
         }
@@ -2624,7 +2642,7 @@
             generationConfig: {
               responseModalities: ['AUDIO'],
               speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: safeVoice } }
               }
             }
           }
@@ -2632,22 +2650,32 @@
       }
 
       async function callSingleTtsSilent(text, voice, style) {
-        const req = buildSinglePayloadFor(text, voice, style);
-        const res = await fetch(req.endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': state.apiKey.trim()
-          },
-          body: JSON.stringify(req.body)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.error?.message || `HTTP ${res.status}`);
+        const req = buildSinglePayloadFor(text, resolveSafeVoice(voice), style);
+        let lastErr = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const res = await fetch(req.endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': state.apiKey.trim()
+            },
+            body: JSON.stringify(req.body)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = data.error?.message || `HTTP ${res.status}`;
+            lastErr = new Error(msg);
+            if ((res.status === 429 || res.status >= 500) && attempt === 0) {
+              await new Promise(r => setTimeout(r, 1200));
+              continue;
+            }
+            throw lastErr;
+          }
+          const audio = extractAudioFromResponse(data);
+          if (!audio) throw new Error('គ្មានទិន្នន័យសម្លេង');
+          return ensureWavBytes(audio.data, audio.mimeType);
         }
-        const audio = extractAudioFromResponse(data);
-        if (!audio) throw new Error('គ្មានទិន្នន័យសម្លេង');
-        return ensureWavBytes(audio.data, audio.mimeType);
+        throw lastErr || new Error('Request failed');
       }
 
       function clearSrtCueCaches() {
@@ -2732,7 +2760,7 @@
             const c = srtState.cues[+btn.dataset.srtPlay];
             if (!c || !srtState.cueAudios.has(c.uid)) return;
             const wav = srtState.cueAudios.get(c.uid);
-            await presentAudio(wav, `SRT #${c.index} (${formatMsToSrt(c.startMs)})`, `${$('srtVoiceSelect').value}`, `srt-cue-${c.index}.wav`, 'srt');
+            await presentAudio(wav, `SRT #${c.index} (${formatMsToSrt(c.startMs)})`, `${resolveSafeVoice($('srtVoiceSelect').value)}`, `srt-cue-${c.index}.wav`, 'srt');
             els.audioPlayer.play().catch(() => {});
           });
         });
@@ -2749,13 +2777,14 @@
             c.error = '';
             renderSrtCues();
             try {
-              const wav = await callSingleTtsSilent(c.text.trim(), $('srtVoiceSelect').value, $('srtStyleInput').value.trim());
+              const voice = resolveSafeVoice($('srtVoiceSelect').value);
+              const wav = await callSingleTtsSilent(c.text.trim(), voice, $('srtStyleInput').value.trim());
               srtState.cueAudios.set(c.uid, wav);
               const decoded = parseWavToFloatMono(wav);
               c.durationMs = Math.round((decoded.samples.length / decoded.sampleRate) * 1000);
               c.status = 'done';
               renderSrtCues();
-              await rebuildAndShowMergedSrt('srt', false);
+              await rebuildAndShowMergedSrt('SRT Audio', false);
             } catch (err) {
               c.status = 'error';
               c.error = err.message || String(err);
@@ -2770,7 +2799,7 @@
         const mode = $('srtModeSelect').value;
         const gapMs = parseInt($('srtGapInput').value, 10) || 250;
         const merged = mergeSrtCuesToWav(srtState.cues, mode, gapMs);
-        const voice = $('srtVoiceSelect').value || state.selectedVoice;
+        const voice = resolveSafeVoice($('srtVoiceSelect').value);
         const modeLabel = mode === 'sync' ? 'Synced SRT' : `Sequential +${gapMs}ms`;
         const shiftNote = merged.shiftedCount > 0 ? ` · ${merged.shiftedCount} ឃ្លាពន្យារ` : '';
         await presentAudio(
@@ -2830,7 +2859,7 @@
           return showStatus('សូមបញ្ចូល Google AI Studio API Key ជាមុនសិន។', 'warning');
         }
 
-        const voice = $('srtVoiceSelect').value || state.selectedVoice;
+        const voice = resolveSafeVoice($('srtVoiceSelect').value);
         const style = $('srtStyleInput').value.trim();
         srtState.cancelled = false;
         setSrtBusy(true);
