@@ -113,7 +113,7 @@ echo "==> Verifying APK signature..."
 "$BT/apksigner" verify --print-certs "$OUT_DIR/$APK_NAME"
 
 echo "==> Verifying APK version metadata..."
-BADGING="$("$BT/aapt2" dump badging "$OUT_DIR/$APK_NAME" | head -n 1)"
+BADGING="$("$BT/aapt2" dump badging "$OUT_DIR/$APK_NAME" | sed -n '1p')"
 echo "$BADGING"
 if ! echo "$BADGING" | grep -q "versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"; then
   echo "ERROR: Built APK version metadata does not match $VERSION_CODE / $VERSION_NAME" >&2

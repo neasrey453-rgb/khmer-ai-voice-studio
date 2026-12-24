@@ -515,15 +515,60 @@
   <!-- Fixed Bottom Update Now Bar -->
   <div id="bottomUpdateBar" class="fixed bottom-3 inset-x-0 z-40 flex justify-center px-3 pointer-events-none">
     <div class="pointer-events-auto flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] pl-3.5 pr-1.5 py-1.5 shadow-lg">
-      <span id="bottomVersionLabel" class="text-xs font-mono text-[var(--muted-foreground)] whitespace-nowrap">v1.0.2</span>
+      <span id="bottomVersionLabel" class="text-xs font-mono text-[var(--muted-foreground)] whitespace-nowrap">v1.0.4</span>
       <button id="btnBottomUpdateNow" type="button"
-        class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap transition active:scale-95">
+        class="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap transition active:scale-95">
         <svg id="updateNowIcon" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 12a9 9 0 1 1-2.64-6.36" />
           <polyline points="21 3 21 9 15 9" />
         </svg>
         <span id="updateNowLabel">Update Now</span>
       </button>
+    </div>
+  </div>
+
+  <!-- Play Store-style Update Progress Modal -->
+  <div id="updateSheet" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4" style="background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(4px);">
+    <div class="w-full max-w-sm rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center gap-3">
+        <div id="sheetIconWrap" class="w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm">
+          <svg id="sheetIconBars" class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="4" y="10" width="2.4" height="4" rx="1.2" />
+            <rect x="7.8" y="7" width="2.4" height="10" rx="1.2" />
+            <rect x="11.6" y="4" width="2.4" height="16" rx="1.2" />
+            <rect x="15.4" y="8" width="2.4" height="8" rx="1.2" />
+            <rect x="19.2" y="10" width="2.4" height="4" rx="1.2" />
+          </svg>
+          <svg id="sheetIconCheck" class="hidden w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-bold truncate km-text">ស្ទូឌីយោខ្មែរ AI</div>
+          <div id="sheetPhaseText" class="text-xs text-[var(--muted-foreground)] km-text">កំពុងពិនិត្យកំណែថ្មី...</div>
+        </div>
+        <span id="sheetPercent" class="text-sm font-bold font-mono tabular-nums text-[var(--primary)] shrink-0">0%</span>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="space-y-1.5">
+        <div class="w-full h-2.5 rounded-full bg-[var(--background)] border border-[var(--card-border)] overflow-hidden">
+          <div id="sheetProgressBar" class="h-full rounded-full bg-[var(--primary)]" style="width: 0%; transition: width 0.25s ease;"></div>
+        </div>
+        <div id="sheetDetailText" class="text-xs text-[var(--muted-foreground)] font-mono min-h-[16px]"></div>
+      </div>
+
+      <!-- Actions (shown when finished / up-to-date / error) -->
+      <div id="sheetActions" class="hidden flex items-center justify-end gap-2 pt-1">
+        <button id="btnSheetRetry" type="button"
+          class="hidden px-4 py-2 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+          សាកល្បងម្តងទៀត
+        </button>
+        <button id="btnSheetClose" type="button"
+          class="px-5 py-2 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+          រួចរាល់
+        </button>
+      </div>
     </div>
   </div>
 
@@ -2026,12 +2071,62 @@
         if (btn) btn.disabled = busy;
       }
 
+      function renderUpdateSheet(percent, phase, message, detail) {
+        const sheet = $('updateSheet');
+        const bar = $('sheetProgressBar');
+        const pctEl = $('sheetPercent');
+        const phaseEl = $('sheetPhaseText');
+        const detailEl = $('sheetDetailText');
+        const actions = $('sheetActions');
+        const btnRetry = $('btnSheetRetry');
+        const btnClose = $('btnSheetClose');
+        const iconWrap = $('sheetIconWrap');
+        const iconBars = $('sheetIconBars');
+        const iconCheck = $('sheetIconCheck');
+        if (!sheet) return;
+
+        const pct = Math.max(0, Math.min(100, Math.round(percent || 0)));
+        sheet.classList.remove('hidden');
+        bar.style.width = pct + '%';
+        pctEl.textContent = pct + '%';
+        phaseEl.textContent = message || '';
+        detailEl.textContent = detail || '';
+
+        const isSuccess = phase === 'done' || phase === 'uptodate';
+        const isError = phase === 'error';
+        const isWorking = !isSuccess && !isError;
+
+        bar.style.background = isSuccess ? 'var(--success)' : isError ? 'var(--error)' : 'var(--primary)';
+        pctEl.style.color = isSuccess ? 'var(--success)' : isError ? 'var(--error)' : 'var(--primary)';
+        iconWrap.style.background = isSuccess ? 'var(--success)' : isError ? 'var(--error)' : 'var(--primary)';
+        iconBars.classList.toggle('hidden', isSuccess);
+        iconCheck.classList.toggle('hidden', !isSuccess);
+
+        actions.classList.toggle('hidden', isWorking);
+        btnRetry.classList.toggle('hidden', !isError);
+        btnClose.textContent = isError ? 'បិទ' : 'រួចរាល់';
+        btnClose.style.background = isError ? 'var(--secondary)' : 'var(--primary)';
+        btnClose.style.color = isError ? 'var(--secondary-foreground)' : 'var(--primary-foreground)';
+
+        if (phase === 'done') {
+          btnClose.classList.add('hidden');
+        } else {
+          btnClose.classList.remove('hidden');
+        }
+        setUpdateSpin(isWorking);
+      }
+
+      window.onUpdateProgress = function (percent, phase, message, detail) {
+        renderUpdateSheet(percent, phase, message, detail);
+        const el = $('otaStatusText');
+        if (el && message) el.textContent = message;
+      };
+
       window.onOtaStatus = function (msg, level) {
-        setUpdateSpin(false);
         const el = $('otaStatusText');
         if (el) el.textContent = msg;
-        if (level === 'success' || level === 'error' || level === 'warning') {
-          showStatus(msg, level);
+        if (level === 'error') {
+          setUpdateSpin(false);
         }
       };
 
@@ -2039,7 +2134,7 @@
         const urlEl = $('updateUrlInput');
         const toggleEl = $('autoUpdateToggle');
         const statusEl = $('otaStatusText');
-        setUpdateSpin(true);
+        renderUpdateSheet(8, 'checking', 'កំពុងពិនិត្យកំណែថ្មី...', '');
 
         if (window.AndroidBridge) {
           const u = (urlEl && urlEl.value.trim()) || '';
@@ -2048,36 +2143,33 @@
           }
           if (statusEl) statusEl.textContent = 'កំពុងពិនិត្យ Update...';
           window.AndroidBridge.checkForUpdates(true);
-          // Safety reset in case native dialog opens without calling onOtaStatus
-          setTimeout(() => setUpdateSpin(false), 12000);
           return;
         }
 
-        // Web / GitHub Pages mode: check version.json and hard-refresh
+        // Web / GitHub Pages mode: smooth Play Store progress bar
         try {
-          if (statusEl) statusEl.textContent = 'កំពុងពិនិត្យ Update (Web)...';
+          renderUpdateSheet(35, 'checking', 'កំពុងពិនិត្យកំណែថ្មី...', '');
           const res = await fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
+          renderUpdateSheet(70, 'downloading', 'កំពុងទាញយកព័ត៌មាន...', '');
           const v = await res.json();
           const bLabel = $('bottomVersionLabel');
           if (bLabel && v.versionName) bLabel.textContent = 'v' + v.versionName;
           const prevHash = storage.get('km_web_seen_hash', '');
           if (v.webHash && v.webHash !== prevHash) {
             storage.set('km_web_seen_hash', v.webHash);
-            showStatus('រកឃើញ Update ថ្មី! កំពុងផ្ទុកឡើងវិញ...', 'success');
+            renderUpdateSheet(100, 'done', 'Update រួចរាល់! កំពុងបើក...', '100%');
             setTimeout(() => {
               const u = new URL(location.href);
               u.searchParams.set('v', v.webHash.slice(0, 8));
               location.replace(u.toString());
-            }, 600);
+            }, 650);
             return;
           }
-          showStatus(`កំណែរបស់អ្នកថ្មីបំផុតរួចហើយ (v${v.versionName || 'latest'})`, 'success');
-          if (statusEl) statusEl.textContent = `Web Up-to-date · Hash: ${(v.webHash || '').slice(0, 10)}`;
+          renderUpdateSheet(100, 'uptodate', 'កម្មវិធីរបស់អ្នកថ្មីបំផុតរួចហើយ', 'v' + (v.versionName || 'latest'));
+          if (statusEl) statusEl.textContent = 'ថ្មីបំផុត';
         } catch (err) {
-          showStatus('មិនអាចពិនិត្យ Update បានទេ៖ ' + err.message, 'error');
-        } finally {
-          setUpdateSpin(false);
+          renderUpdateSheet(0, 'error', 'ពិនិត្យ Update មិនបានទេ', err.message || '');
         }
       }
 
@@ -2088,25 +2180,30 @@
         const bLabel = $('bottomVersionLabel');
         const statusEl = $('otaStatusText');
         const bottomBtn = $('btnBottomUpdateNow');
+        const btnClose = $('btnSheetClose');
+        const btnRetry = $('btnSheetRetry');
 
         if (bottomBtn) bottomBtn.addEventListener('click', triggerUpdateNow);
+        if (btnClose) btnClose.addEventListener('click', () => {
+          $('updateSheet').classList.add('hidden');
+          setUpdateSpin(false);
+        });
+        if (btnRetry) btnRetry.addEventListener('click', triggerUpdateNow);
 
         if (window.AndroidBridge) {
           try {
             const info = JSON.parse(window.AndroidBridge.getAppInfo());
-            badgeEl.textContent = `v${info.versionName} (#${info.versionCode})`;
+            badgeEl.textContent = `v${info.versionName}`;
             if (bLabel) bLabel.textContent = `v${info.versionName}`;
             urlEl.value = info.updateUrl || '';
             toggleEl.checked = !!info.autoUpdate;
-            statusEl.textContent = info.webSource === 'ota'
-              ? `កំពុងប្រើកូដ OTA · Hash: ${(info.webHash || '').slice(0, 10) || 'latest'}`
-              : 'កំពុងប្រើកូដដើមក្នុង APK (Bundled)';
+            statusEl.textContent = info.webSource === 'ota' ? 'បាន Update ថ្មីបំផុត' : 'រួចរាល់';
           } catch (_) {}
 
           $('btnSaveUpdateUrl').addEventListener('click', () => {
             const u = urlEl.value.trim();
             window.AndroidBridge.saveUpdateConfig(u, toggleEl.checked);
-            showStatus(u ? 'បានរក្សាទុក Update URL រួចរាល់!' : 'បានបិទ Update URL', 'success');
+            showStatus(u ? 'បានរក្សាទុក!' : 'បានបិទ Auto-Update URL', 'success');
           });
           toggleEl.addEventListener('change', () => {
             window.AndroidBridge.saveUpdateConfig(urlEl.value.trim(), toggleEl.checked);
@@ -2116,9 +2213,9 @@
             window.AndroidBridge.restoreBundledWeb();
           });
         } else {
-          badgeEl.textContent = 'Web Mode';
+          badgeEl.textContent = 'Web';
           if (bLabel) bLabel.textContent = 'Web';
-          statusEl.textContent = 'ដំណើរការក្នុង Browser — ចុច Update Now ដើម្បីពិនិត្យកំណែថ្មីពី GitHub។';
+          statusEl.textContent = 'រួចរាល់';
           $('btnCheckUpdate').addEventListener('click', triggerUpdateNow);
           ['btnSaveUpdateUrl', 'btnRestoreBundled'].forEach(id => {
             const b = $(id);
