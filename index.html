@@ -301,6 +301,120 @@
       <div id="dialoguePlayerSlot"></div>
     </section>
 
+    <!-- TAB: SRT TO AUDIO -->
+    <section id="tab-srt" class="hidden space-y-4">
+      <!-- Voice & Timing Settings -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold km-text">បង្កើតសម្លេងពីឯកសារ SRT (Upload / Paste)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] km-text">ដាក់ឯកសារ <code class="font-mono">.srt</code> ឬ Paste អត្ថបទ SRT → បង្កើតសម្លេងតម្រឹមតាមម៉ោង និងបញ្ចូលជា WAV តែមួយ!</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="srtVoiceSelect" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">សម្លេង (Voice)</label>
+            <select id="srtVoiceSelect"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]"></select>
+          </div>
+          <div class="space-y-1">
+            <label for="srtStyleInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">ស្ទីល & អារម្មណ៍ (ស្រេចចិត្ត)</label>
+            <input id="srtStyleInput" type="text" placeholder="ឧ. clear, warm narrator"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div class="space-y-1">
+            <label for="srtModeSelect" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">របៀបតម្រឹមម៉ោង</label>
+            <select id="srtModeSelect"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]">
+              <option value="sync">តម្រឹមតាមម៉ោង SRT (Synced WAV)</option>
+              <option value="seq">បន្តបន្ទាប់គ្នា (Sequential)</option>
+            </select>
+          </div>
+          <div id="srtGapWrap" class="hidden space-y-1">
+            <label for="srtGapInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">គម្លាតរវាងឃ្លា (ms)</label>
+            <input id="srtGapInput" type="number" min="0" max="5000" step="50" value="250"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
+          </div>
+          <div id="srtCleanWrap" class="flex items-end pb-1">
+            <label class="flex items-center gap-2 text-xs cursor-pointer select-none km-text">
+              <input id="srtStripTags" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 rounded" />
+              <span>លុប tag <code class="font-mono">&lt;i&gt;</code>, <code class="font-mono">{\an8}</code> ស្វ័យប្រវត្តិ</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- SRT File Upload & Paste Input -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="srtFileInput"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+              <span>ជ្រើសឯកសារ .srt</span>
+            </label>
+            <input id="srtFileInput" type="file" accept=".srt,.txt,text/plain,*/*" class="hidden" />
+            <span id="srtFileName" class="text-xs text-[var(--muted-foreground)] truncate max-w-[180px] font-mono"></span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnSrtSample" type="button"
+              class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">គំរូ SRT</button>
+            <button id="btnSrtClear" type="button"
+              class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--error)] text-xs text-[var(--muted-foreground)] cursor-pointer whitespace-nowrap km-text">សម្អាត</button>
+          </div>
+        </div>
+
+        <textarea id="srtInput" rows="6" spellcheck="false"
+          placeholder="Paste អត្ថបទ SRT នៅទីនេះ... ឧ៖&#10;1&#10;00:00:00,000 --> 00:00:03,500&#10;សួស្តីអ្នកទាំងអស់គ្នា!"
+          class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] p-3 text-xs font-mono leading-relaxed outline-none focus:border-[var(--primary)] resize-y"></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="srtSummary" class="text-[var(--muted-foreground)] km-text">មិនទាន់មានឃ្លា SRT ទេ</div>
+          <button id="btnParseSrt" type="button"
+            class="px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer km-text">វិភាគ SRT</button>
+        </div>
+      </div>
+
+      <!-- Generate Controls -->
+      <div class="flex flex-wrap gap-2">
+        <button id="btnGenerateSrt" type="button"
+          class="flex-1 min-w-[200px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold py-3.5 px-4 text-sm cursor-pointer transition hover:opacity-95 km-text">
+          <span id="srtSpinner" class="hidden flex items-center gap-1">
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+          </span>
+          <span id="srtGenLabel">បង្កើតសម្លេង SRT (Merged WAV)</span>
+        </button>
+        <button id="btnCancelSrt" type="button"
+          class="hidden px-4 py-3.5 rounded-2xl border border-[var(--error)] bg-[var(--card)] text-[var(--error)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+          បញ្ឈប់
+        </button>
+        <button id="btnDemoSrt" type="button"
+          class="px-4 py-3.5 rounded-2xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+          សាកល្បង Demo
+        </button>
+      </div>
+
+      <!-- Batch Progress Bar -->
+      <div id="srtProgressWrap" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span id="srtProgressText" class="font-medium km-text">កំពុងបង្កើត...</span>
+          <span id="srtProgressPct" class="font-mono font-semibold text-[var(--primary)]">0%</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-[var(--background)] border border-[var(--card-border)] overflow-hidden">
+          <div id="srtProgressBar" class="h-full rounded-full bg-[var(--primary)]" style="width: 0%; transition: width 0.2s ease;"></div>
+        </div>
+      </div>
+
+      <!-- Mirror player mount point for SRT tab -->
+      <div id="srtPlayerSlot"></div>
+
+      <!-- Parsed Cue List -->
+      <div id="srtCueList" class="space-y-2.5"></div>
+    </section>
+
     <!-- TAB 3: VOICE LIBRARY -->
     <section id="tab-voices" class="hidden space-y-3">
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
@@ -1075,7 +1189,11 @@
       window.addEventListener('resize', drawWaveform);
 
       let presentAudio = async function (wavBytes, title, metaText, filename, targetSlot) {
-        const slot = targetSlot === 'dialogue' ? els.dialoguePlayerSlot : els.studioPlayerSlot;
+        const slot = targetSlot === 'dialogue'
+          ? els.dialoguePlayerSlot
+          : targetSlot === 'srt'
+            ? $('srtPlayerSlot')
+            : els.studioPlayerSlot;
         slot.appendChild(els.playerCard);
         els.playerCard.classList.remove('hidden');
 
@@ -1104,12 +1222,12 @@
         document.querySelectorAll('[role="tab"]').forEach(btn => {
           btn.setAttribute('aria-selected', String(btn.dataset.tab === tab));
         });
-        ['studio', 'dialogue', 'voices', 'history', 'settings'].forEach(t => {
+        ['studio', 'dialogue', 'srt', 'voices', 'history', 'settings'].forEach(t => {
           const sec = $('tab-' + t);
           if (sec) sec.classList.toggle('hidden', t !== tab);
         });
         if (tab === 'settings') updatePayloadPreview();
-        if (tab === 'studio' || tab === 'dialogue') requestAnimationFrame(drawWaveform);
+        if (tab === 'studio' || tab === 'dialogue' || tab === 'srt') requestAnimationFrame(drawWaveform);
       }
 
       document.querySelectorAll('[role="tab"]').forEach(btn => {
@@ -1406,6 +1524,8 @@
               updateCharCount();
               switchTab('studio');
               showStatus('បានទាញអត្ថបទមកដាក់ក្នុង Editor', 'info');
+            } else if (item.mode === 'srt') {
+              switchTab('srt');
             } else {
               switchTab('dialogue');
             }
@@ -2224,6 +2344,624 @@
         }
       }
 
+      // ---------- SRT to Audio Studio ----------
+      const SAMPLE_SRT = [
+        '1',
+        '00:00:00,000 --> 00:00:03,200',
+        'សួស្តីអ្នកទាំងអស់គ្នា! ស្វាគមន៍មកកាន់ស្ទូឌីយោសម្លេងខ្មែរ AI។',
+        '',
+        '2',
+        '00:00:03,600 --> 00:00:06,800',
+        'ឥឡូវនេះអ្នកអាចបង្កើតសម្លេងពីឯកសារ SRT បានយ៉ាងងាយស្រួល។',
+        '',
+        '3',
+        '00:00:07,200 --> 00:00:10,500',
+        'តម្រឹមតាមម៉ោងស្វ័យប្រវត្តិ និងទាញយកជា WAV តែមួយ!'
+      ].join('\n');
+
+      const srtState = {
+        cues: [],
+        running: false,
+        cancelled: false,
+        cueAudios: new Map(), // key: cue.uid -> Uint8Array WAV
+        cueBlobUrls: new Map()
+      };
+
+      function parseSrtTimeToMs(ts) {
+        const m = String(ts).trim().match(/^(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})$/);
+        if (!m) return NaN;
+        const h = parseInt(m[1], 10);
+        const mi = parseInt(m[2], 10);
+        const s = parseInt(m[3], 10);
+        const ms = parseInt(m[4].padEnd(3, '0'), 10);
+        return ((h * 3600 + mi * 60 + s) * 1000) + ms;
+      }
+
+      function formatMsToSrt(ms) {
+        const total = Math.max(0, Math.round(ms));
+        const h = Math.floor(total / 3600000);
+        const mi = Math.floor((total % 3600000) / 60000);
+        const s = Math.floor((total % 60000) / 1000);
+        const rem = total % 1000;
+        const pad = (n, w = 2) => String(n).padStart(w, '0');
+        return `${pad(h)}:${pad(mi)}:${pad(s)},${pad(rem, 3)}`;
+      }
+
+      function stripSubtitleTags(text) {
+        return text
+          .replace(/\{\\[^}]*\}/g, '')     // ASS/SSA override tags like {\an8}
+          .replace(/<[^>]+>/g, '')         // HTML tags like <i>, <b>, <font>
+          .replace(/\r/g, '')
+          .replace(/[ \t]+/g, ' ')
+          .replace(/\n{2,}/g, '\n')
+          .trim();
+      }
+
+      function parseSrt(rawText, stripTags = true) {
+        const cleaned = String(rawText || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const blocks = cleaned.split(/\n{2,}/);
+        const cues = [];
+        for (const block of blocks) {
+          const lines = block.split('\n').map(l => l.trimEnd());
+          const timeIdx = lines.findIndex(l => /-->/.test(l));
+          if (timeIdx === -1) continue;
+          const timeLine = lines[timeIdx];
+          const parts = timeLine.split('-->');
+          if (parts.length < 2) continue;
+          const startMs = parseSrtTimeToMs(parts[0].trim().split(/\s+/)[0]);
+          const endMs = parseSrtTimeToMs(parts[1].trim().split(/\s+/)[0]);
+          if (!isFinite(startMs) || !isFinite(endMs) || endMs <= startMs) continue;
+          let text = lines.slice(timeIdx + 1).join('\n').trim();
+          if (stripTags) text = stripSubtitleTags(text);
+          // Collapse multi-line subtitle into natural spoken spacing
+          text = text.replace(/\n+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+          if (!text) continue;
+          const idxNum = cues.length + 1;
+          cues.push({
+            uid: `cue_${idxNum}_${startMs}_${endMs}`,
+            index: idxNum,
+            startMs,
+            endMs,
+            text,
+            status: 'pending', // pending | working | done | error
+            error: '',
+            durationMs: 0,
+            shifted: false
+          });
+        }
+        cues.sort((a, b) => a.startMs - b.startMs);
+        cues.forEach((c, i) => { c.index = i + 1; });
+        return cues;
+      }
+
+      function parseWavToFloatMono(wavBytes) {
+        const dv = new DataView(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+        const readTag = (off) => String.fromCharCode(
+          wavBytes[off], wavBytes[off + 1], wavBytes[off + 2], wavBytes[off + 3]
+        );
+        if (wavBytes.length < 44 || readTag(0) !== 'RIFF' || readTag(8) !== 'WAVE') {
+          // Raw headerless 24kHz 16-bit LE mono PCM fallback
+          const count = Math.floor(wavBytes.length / 2);
+          const out = new Float32Array(count);
+          for (let i = 0; i < count; i++) out[i] = dv.getInt16(i * 2, true) / 32768;
+          return { samples: out, sampleRate: 24000 };
+        }
+        let offset = 12;
+        let audioFormat = 1;
+        let numChannels = 1;
+        let sampleRate = 24000;
+        let bitsPerSample = 16;
+        let dataOffset = -1;
+        let dataSize = 0;
+
+        while (offset + 8 <= wavBytes.length) {
+          const id = readTag(offset);
+          const size = dv.getUint32(offset + 4, true);
+          const bodyOff = offset + 8;
+          if (id === 'fmt ' && bodyOff + 16 <= wavBytes.length) {
+            audioFormat = dv.getUint16(bodyOff, true);
+            numChannels = Math.max(1, dv.getUint16(bodyOff + 2, true));
+            sampleRate = dv.getUint32(bodyOff + 4, true) || 24000;
+            bitsPerSample = dv.getUint16(bodyOff + 14, true) || 16;
+          } else if (id === 'data') {
+            dataOffset = bodyOff;
+            dataSize = Math.min(size, wavBytes.length - bodyOff);
+            break;
+          }
+          offset = bodyOff + size + (size & 1);
+        }
+        if (dataOffset === -1 || dataSize <= 0) {
+          return { samples: new Float32Array(0), sampleRate };
+        }
+
+        const bytesPerSample = Math.max(1, bitsPerSample / 8);
+        const frameSize = bytesPerSample * numChannels;
+        const frames = Math.floor(dataSize / frameSize);
+        const mono = new Float32Array(frames);
+
+        for (let i = 0; i < frames; i++) {
+          let sum = 0;
+          for (let ch = 0; ch < numChannels; ch++) {
+            const pos = dataOffset + i * frameSize + ch * bytesPerSample;
+            let s = 0;
+            if (audioFormat === 3 && bitsPerSample === 32) {
+              s = dv.getFloat32(pos, true);
+            } else if (bitsPerSample === 16) {
+              s = dv.getInt16(pos, true) / 32768;
+            } else if (bitsPerSample === 24) {
+              let val = wavBytes[pos] | (wavBytes[pos + 1] << 8) | (wavBytes[pos + 2] << 16);
+              if (val & 0x800000) val |= ~0xffffff;
+              s = val / 8388608;
+            } else if (bitsPerSample === 32) {
+              s = dv.getInt32(pos, true) / 2147483648;
+            } else if (bitsPerSample === 8) {
+              s = (wavBytes[pos] - 128) / 128;
+            }
+            sum += s;
+          }
+          mono[i] = sum / numChannels;
+        }
+        return { samples: mono, sampleRate };
+      }
+
+      function resampleTo24kMono(samples, srcRate) {
+        const targetRate = 24000;
+        if (!samples.length || srcRate === targetRate) return samples;
+        const ratio = srcRate / targetRate;
+        const outLen = Math.max(1, Math.round(samples.length / ratio));
+        const out = new Float32Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const pos = i * ratio;
+          const idx = Math.floor(pos);
+          const frac = pos - idx;
+          const s0 = samples[idx] || 0;
+          const s1 = samples[Math.min(idx + 1, samples.length - 1)] || s0;
+          out[i] = s0 + (s1 - s0) * frac;
+        }
+        return out;
+      }
+
+      function mergeSrtCuesToWav(cues, mode, gapMs) {
+        const sr = 24000;
+        const items = [];
+        let cursor = 0;
+        let shiftedCount = 0;
+
+        for (const cue of cues) {
+          const wav = srtState.cueAudios.get(cue.uid);
+          if (!wav) continue;
+          const decoded = parseWavToFloatMono(wav);
+          const pcm = resampleTo24kMono(decoded.samples, decoded.sampleRate);
+          let startSample;
+          if (mode === 'sync') {
+            const desired = Math.round((cue.startMs * sr) / 1000);
+            if (cursor > desired + Math.round(sr * 0.05)) {
+              startSample = cursor;
+              cue.shifted = true;
+              shiftedCount++;
+            } else {
+              startSample = Math.max(cursor, desired);
+              cue.shifted = false;
+            }
+          } else {
+            startSample = cursor;
+            cue.shifted = false;
+          }
+          cue.durationMs = Math.round((pcm.length / sr) * 1000);
+          items.push({ startSample, pcm });
+          cursor = startSample + pcm.length;
+          if (mode === 'seq') {
+            cursor += Math.round((Math.max(0, gapMs) * sr) / 1000);
+          }
+        }
+
+        let totalSamples = cursor;
+        if (mode === 'sync' && cues.length) {
+          const lastEnd = Math.round((cues[cues.length - 1].endMs * sr) / 1000);
+          totalSamples = Math.max(totalSamples, lastEnd);
+        }
+        if (totalSamples <= 0) totalSamples = sr;
+
+        const out = new Int16Array(totalSamples);
+        for (const it of items) {
+          for (let i = 0; i < it.pcm.length && it.startSample + i < totalSamples; i++) {
+            const clamped = Math.max(-1, Math.min(1, it.pcm[i]));
+            out[it.startSample + i] = Math.round(clamped * 32767);
+          }
+        }
+        return {
+          wavBytes: wrapPcmToWav(new Uint8Array(out.buffer), sr, 1, 16),
+          durationSec: totalSamples / sr,
+          shiftedCount
+        };
+      }
+
+      function generateSoftToneWav(freq, durationMs) {
+        const sr = 24000;
+        const len = Math.max(2400, Math.round((durationMs * sr) / 1000));
+        const pcm = new Int16Array(len);
+        const fade = Math.min(len * 0.1, sr * 0.03);
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          const env = Math.min(1, i / fade, (len - i) / fade);
+          const s = (Math.sin(2 * Math.PI * freq * t) * 0.55 + Math.sin(4 * Math.PI * freq * t) * 0.15) * env * 0.3;
+          pcm[i] = Math.round(s * 32767);
+        }
+        return wrapPcmToWav(new Uint8Array(pcm.buffer), sr, 1, 16);
+      }
+
+      function buildSinglePayloadFor(text, voice, style) {
+        const modelInfo = getModelInfo(state.selectedModel);
+        if (modelInfo.api === 'interactions') {
+          const annotation = { type: 'speech_metadata' };
+          if (style) annotation.style = style;
+          return {
+            endpoint: 'https://generativelanguage.googleapis.com/v1beta/interactions',
+            body: {
+              model: modelInfo.id,
+              input: [{
+                type: 'user_input',
+                content: [{
+                  type: 'text',
+                  text,
+                  annotations: style ? [annotation] : undefined
+                }]
+              }],
+              response_format: { type: 'audio' },
+              generation_config: { speech_config: [{ voice }] }
+            }
+          };
+        }
+        const promptText = style ? `Say with style (${style}): ${text}` : text;
+        return {
+          endpoint: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelInfo.id)}:generateContent`,
+          body: {
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+              }
+            }
+          }
+        };
+      }
+
+      async function callSingleTtsSilent(text, voice, style) {
+        const req = buildSinglePayloadFor(text, voice, style);
+        const res = await fetch(req.endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': state.apiKey.trim()
+          },
+          body: JSON.stringify(req.body)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error?.message || `HTTP ${res.status}`);
+        }
+        const audio = extractAudioFromResponse(data);
+        if (!audio) throw new Error('គ្មានទិន្នន័យសម្លេង');
+        return ensureWavBytes(audio.data, audio.mimeType);
+      }
+
+      function clearSrtCueCaches() {
+        srtState.cueBlobUrls.forEach(u => URL.revokeObjectURL(u));
+        srtState.cueBlobUrls.clear();
+        srtState.cueAudios.clear();
+      }
+
+      function updateSrtSummary() {
+        const sumEl = $('srtSummary');
+        if (!sumEl) return;
+        if (!srtState.cues.length) {
+          sumEl.textContent = 'មិនទាន់មានឃ្លា SRT ទេ';
+          return;
+        }
+        const totalMs = srtState.cues[srtState.cues.length - 1].endMs;
+        const done = srtState.cues.filter(c => c.status === 'done').length;
+        sumEl.textContent = `ឃ្លាសរុប ${srtState.cues.length} · ប្រវែង ${formatDuration(totalMs / 1000)}${done ? ` · រួចរាល់ ${done}/${srtState.cues.length}` : ''}`;
+      }
+
+      function setSrtProgress(pct, text) {
+        const wrap = $('srtProgressWrap');
+        if (!wrap) return;
+        wrap.classList.remove('hidden');
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        $('srtProgressBar').style.width = clamped + '%';
+        $('srtProgressPct').textContent = clamped + '%';
+        $('srtProgressText').textContent = text;
+      }
+
+      function renderSrtCues() {
+        const list = $('srtCueList');
+        if (!list) return;
+        updateSrtSummary();
+        if (!srtState.cues.length) {
+          list.innerHTML = '';
+          return;
+        }
+        list.innerHTML = srtState.cues.map((c, i) => {
+          const targetSec = ((c.endMs - c.startMs) / 1000).toFixed(1) + 's';
+          let badge = '<span class="px-2 py-0.5 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] text-xs">រង់ចាំ</span>';
+          if (c.status === 'working') {
+            badge = '<span class="px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs">កំពុងបង្កើត...</span>';
+          } else if (c.status === 'done') {
+            const extra = c.shifted ? ' · ពន្យារបន្តិច' : '';
+            badge = `<span class="px-2 py-0.5 rounded-md text-xs font-medium" style="color:var(--success);border:1px solid var(--success);">✓ ${(c.durationMs / 1000).toFixed(1)}s${extra}</span>`;
+          } else if (c.status === 'error') {
+            badge = `<span class="px-2 py-0.5 rounded-md text-xs font-medium" style="color:var(--error);border:1px solid var(--error);">កំហុស</span>`;
+          }
+          const hasAudio = srtState.cueAudios.has(c.uid);
+          return `
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span class="text-xs font-bold font-mono text-[var(--primary)]">#${c.index}</span>
+                  <span class="text-xs font-mono text-[var(--muted-foreground)]">${formatMsToSrt(c.startMs)} → ${formatMsToSrt(c.endMs)} (${targetSec})</span>
+                </div>
+                ${badge}
+              </div>
+              <textarea data-srt-edit="${i}" rows="2"
+                class="w-full rounded-xl border border-[var(--card-border)] bg-[var(--background)] text-[var(--foreground)] px-2.5 py-2 text-xs km-text outline-none focus:border-[var(--primary)] resize-y">${escapeHtml(c.text)}</textarea>
+              ${c.error ? `<div class="text-xs" style="color:var(--error);">${escapeHtml(c.error)}</div>` : ''}
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${hasAudio ? `<button type="button" data-srt-play="${i}" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer km-text">ចាក់ឃ្លានេះ</button>` : ''}
+                <button type="button" data-srt-regen="${i}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer km-text">${hasAudio ? 'បង្កើតឡើងវិញ' : 'បង្កើតឃ្លានេះ'}</button>
+              </div>
+            </div>`;
+        }).join('');
+
+        list.querySelectorAll('[data-srt-edit]').forEach(el => {
+          el.addEventListener('input', () => {
+            const c = srtState.cues[+el.dataset.srtEdit];
+            if (!c) return;
+            c.text = el.value;
+            c.status = 'pending';
+            c.error = '';
+            srtState.cueAudios.delete(c.uid);
+          });
+        });
+        list.querySelectorAll('[data-srt-play]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const c = srtState.cues[+btn.dataset.srtPlay];
+            if (!c || !srtState.cueAudios.has(c.uid)) return;
+            const wav = srtState.cueAudios.get(c.uid);
+            await presentAudio(wav, `SRT #${c.index} (${formatMsToSrt(c.startMs)})`, `${$('srtVoiceSelect').value}`, `srt-cue-${c.index}.wav`, 'srt');
+            els.audioPlayer.play().catch(() => {});
+          });
+        });
+        list.querySelectorAll('[data-srt-regen]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            if (srtState.running) return;
+            const c = srtState.cues[+btn.dataset.srtRegen];
+            if (!c || !c.text.trim()) return;
+            if (!state.apiKey.trim()) {
+              switchTab('settings');
+              return showStatus('សូមបញ្ចូល Google AI Studio API Key ជាមុនសិន។', 'warning');
+            }
+            c.status = 'working';
+            c.error = '';
+            renderSrtCues();
+            try {
+              const wav = await callSingleTtsSilent(c.text.trim(), $('srtVoiceSelect').value, $('srtStyleInput').value.trim());
+              srtState.cueAudios.set(c.uid, wav);
+              const decoded = parseWavToFloatMono(wav);
+              c.durationMs = Math.round((decoded.samples.length / decoded.sampleRate) * 1000);
+              c.status = 'done';
+              renderSrtCues();
+              await rebuildAndShowMergedSrt('srt', false);
+            } catch (err) {
+              c.status = 'error';
+              c.error = err.message || String(err);
+              renderSrtCues();
+              showStatus(`កំហុសឃ្លា #${c.index}: ${c.error}`, 'error');
+            }
+          });
+        });
+      }
+
+      async function rebuildAndShowMergedSrt(titlePrefix, saveToHistory) {
+        const mode = $('srtModeSelect').value;
+        const gapMs = parseInt($('srtGapInput').value, 10) || 250;
+        const merged = mergeSrtCuesToWav(srtState.cues, mode, gapMs);
+        const voice = $('srtVoiceSelect').value || state.selectedVoice;
+        const modeLabel = mode === 'sync' ? 'Synced SRT' : `Sequential +${gapMs}ms`;
+        const shiftNote = merged.shiftedCount > 0 ? ` · ${merged.shiftedCount} ឃ្លាពន្យារ` : '';
+        await presentAudio(
+          merged.wavBytes,
+          `${titlePrefix || 'SRT Audio'} (${srtState.cues.length} ឃ្លា)`,
+          `${voice} · ${modeLabel}${shiftNote}`,
+          `khmer-srt-${Date.now()}.wav`,
+          'srt'
+        );
+        if (saveToHistory) {
+          pushHistory({
+            mode: 'srt',
+            title: `${titlePrefix || 'SRT Audio'} (${srtState.cues.length} ឃ្លា)`,
+            text: srtState.cues.map(c => c.text).join(' | ').slice(0, 300),
+            style: $('srtStyleInput').value.trim(),
+            model: titlePrefix === 'SRT Demo' ? 'offline-demo' : state.selectedModel,
+            voice,
+            duration: formatDuration(merged.durationSec)
+          }, merged.wavBytes);
+        }
+        renderSrtCues();
+        return merged;
+      }
+
+      function parseSrtFromInput(showNotice) {
+        const raw = $('srtInput').value;
+        const strip = $('srtStripTags').checked;
+        clearSrtCueCaches();
+        srtState.cues = parseSrt(raw, strip);
+        renderSrtCues();
+        if (showNotice) {
+          if (srtState.cues.length) {
+            showStatus(`វិភាគបាន ${srtState.cues.length} ឃ្លា SRT រួចរាល់!`, 'success');
+          } else {
+            showStatus('រកមិនឃើញទម្រង់ SRT ត្រឹមត្រូវទេ (ឧ. 00:00:00,000 --> 00:00:03,000)។', 'warning');
+          }
+        }
+      }
+
+      function setSrtBusy(busy) {
+        srtState.running = busy;
+        $('btnGenerateSrt').disabled = busy;
+        $('btnDemoSrt').disabled = busy;
+        $('srtSpinner').classList.toggle('hidden', !busy);
+        $('btnCancelSrt').classList.toggle('hidden', !busy);
+        $('srtGenLabel').textContent = busy ? 'កំពុងបង្កើតសម្លេង SRT...' : 'បង្កើតសម្លេង SRT (Merged WAV)';
+      }
+
+      async function runSrtBatch() {
+        if (srtState.running) return;
+        if (!srtState.cues.length) parseSrtFromInput(false);
+        if (!srtState.cues.length) {
+          return showStatus('សូម Upload ឯកសារ .srt ឬ Paste អត្ថបទ SRT ជាមុនសិន។', 'warning');
+        }
+        if (!state.apiKey.trim()) {
+          switchTab('settings');
+          return showStatus('សូមបញ្ចូល Google AI Studio API Key ជាមុនសិន។', 'warning');
+        }
+
+        const voice = $('srtVoiceSelect').value || state.selectedVoice;
+        const style = $('srtStyleInput').value.trim();
+        srtState.cancelled = false;
+        setSrtBusy(true);
+        hideStatus();
+
+        let okCount = 0;
+        let failCount = 0;
+        try {
+          for (let i = 0; i < srtState.cues.length; i++) {
+            if (srtState.cancelled) break;
+            const c = srtState.cues[i];
+            if (c.status === 'done' && srtState.cueAudios.has(c.uid)) {
+              okCount++;
+              continue;
+            }
+            const pct = Math.round((i / srtState.cues.length) * 100);
+            setSrtProgress(pct, `កំពុងបង្កើតឃ្លា ${i + 1} / ${srtState.cues.length}...`);
+            c.status = 'working';
+            c.error = '';
+            renderSrtCues();
+            try {
+              const wav = await callSingleTtsSilent(c.text.trim(), voice, style);
+              srtState.cueAudios.set(c.uid, wav);
+              const decoded = parseWavToFloatMono(wav);
+              c.durationMs = Math.round((decoded.samples.length / decoded.sampleRate) * 1000);
+              c.status = 'done';
+              okCount++;
+            } catch (err) {
+              c.status = 'error';
+              c.error = err.message || String(err);
+              failCount++;
+              if (/failed to fetch/i.test(c.error)) {
+                els.sandboxNotice.classList.remove('hidden');
+                srtState.cancelled = true;
+              }
+            }
+            renderSrtCues();
+          }
+
+          if (okCount > 0) {
+            setSrtProgress(98, 'កំពុងបញ្ចូលឃ្លាទាំងអស់ជាឯកសារ WAV...');
+            await rebuildAndShowMergedSrt('SRT Audio', true);
+            setSrtProgress(100, `រួចរាល់! ជោគជ័យ ${okCount}/${srtState.cues.length}${failCount ? ` · បរាជ័យ ${failCount}` : ''}`);
+            showStatus(
+              failCount
+                ? `បង្កើតបាន ${okCount}/${srtState.cues.length} ឃ្លា (${failCount} ឃ្លាមានកំហុស — ចុច «បង្កើតឃ្លានេះ» ដើម្បី Retry)`
+                : `បង្កើត និងបញ្ចូលសម្លេង SRT ទាំង ${okCount} ឃ្លាជោគជ័យ!`,
+              failCount ? 'warning' : 'success'
+            );
+          } else {
+            setSrtProgress(0, 'បរាជ័យ — មិនមានឃ្លាណាមួយត្រូវបានបង្កើតទេ');
+            showStatus('មិនអាចបង្កើតសម្លេង SRT បានទេ។ សូមពិនិត្យ API Key ឬអ៊ីនធឺណិត។', 'error');
+          }
+        } finally {
+          setSrtBusy(false);
+        }
+      }
+
+      async function runSrtDemo() {
+        if (srtState.running) return;
+        if (!srtState.cues.length) {
+          $('srtInput').value = SAMPLE_SRT;
+          parseSrtFromInput(false);
+        }
+        const notes = [261.63, 329.63, 392.00, 440.00, 523.25];
+        for (let i = 0; i < srtState.cues.length; i++) {
+          const c = srtState.cues[i];
+          const dur = Math.min(2800, Math.max(600, c.endMs - c.startMs - 200));
+          const wav = generateSoftToneWav(notes[i % notes.length], dur);
+          srtState.cueAudios.set(c.uid, wav);
+          c.durationMs = dur;
+          c.status = 'done';
+          c.error = '';
+        }
+        setSrtProgress(100, `Demo រួចរាល់! តម្រឹម ${srtState.cues.length} ឃ្លា`);
+        await rebuildAndShowMergedSrt('SRT Demo', true);
+        showStatus('Demo SRT រួចរាល់! ចុច Play ឬទាញយក WAV ដើម្បីស្តាប់ការតម្រឹមម៉ោង។', 'success');
+        els.audioPlayer.play().catch(() => {});
+      }
+
+      function initSrtStudio() {
+        const fileIn = $('srtFileInput');
+        const srtIn = $('srtInput');
+        const modeSel = $('srtModeSelect');
+        if (!fileIn || !srtIn) return;
+
+        fileIn.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          $('srtFileName').textContent = `${file.name} (${formatBytes(file.size)})`;
+          const reader = new FileReader();
+          reader.onload = () => {
+            srtIn.value = String(reader.result || '');
+            parseSrtFromInput(true);
+          };
+          reader.onerror = () => showStatus('មិនអាចអានឯកសារ SRT បានទេ។', 'error');
+          reader.readAsText(file, 'utf-8');
+        });
+
+        let parseTimer = null;
+        srtIn.addEventListener('input', () => {
+          clearTimeout(parseTimer);
+          parseTimer = setTimeout(() => parseSrtFromInput(false), 350);
+        });
+        $('srtStripTags').addEventListener('change', () => parseSrtFromInput(false));
+        $('btnParseSrt').addEventListener('click', () => parseSrtFromInput(true));
+        $('btnSrtSample').addEventListener('click', () => {
+          srtIn.value = SAMPLE_SRT;
+          $('srtFileName').textContent = 'sample-khmer.srt';
+          parseSrtFromInput(true);
+        });
+        $('btnSrtClear').addEventListener('click', () => {
+          srtIn.value = '';
+          $('srtFileName').textContent = '';
+          fileIn.value = '';
+          clearSrtCueCaches();
+          srtState.cues = [];
+          $('srtProgressWrap').classList.add('hidden');
+          renderSrtCues();
+        });
+
+        modeSel.addEventListener('change', () => {
+          const isSeq = modeSel.value === 'seq';
+          $('srtGapWrap').classList.toggle('hidden', !isSeq);
+          $('srtCleanWrap').classList.toggle('hidden', isSeq);
+        });
+
+        $('btnGenerateSrt').addEventListener('click', runSrtBatch);
+        $('btnCancelSrt').addEventListener('click', () => {
+          srtState.cancelled = true;
+          showStatus('កំពុងបញ្ឈប់បន្ទាប់ពីឃ្លាបច្ចុប្បន្នចប់...', 'info');
+        });
+        $('btnDemoSrt').addEventListener('click', runSrtDemo);
+      }
+
       // ---------- Init ----------
       if (isSandboxedPreview()) {
         els.sandboxNotice.classList.remove('hidden');
@@ -2239,6 +2977,7 @@
       updateCharCount();
       updatePayloadPreview();
       initOtaControls();
+      initSrtStudio();
     })();
   </script>
 </body>
