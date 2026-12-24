@@ -318,13 +318,38 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="space-y-1">
+            <label for="srtModelSelect" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">Model (សម្រាប់ SRT)</label>
+            <select id="srtModelSelect"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]">
+              <option value="gemini-3.8-flash-lite-tts">⚡ Flash-Lite TTS (លឿន · ច្បាស់ 24kHz · ណែនាំ)</option>
+              <option value="gemini-3.8-flash-tts">★ Flash TTS (អារម្មណ៍ខ្ពស់ · ស្ទូឌីយោ)</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label for="srtConcurrencySelect" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">ល្បឿនបង្កើត (Parallel)</label>
+            <select id="srtConcurrencySelect"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]">
+              <option value="1">1x · ធម្មតា (សុវត្ថិភាពបំផុត)</option>
+              <option value="3">3x · លឿន (ណែនាំ Free Tier)</option>
+              <option value="5" selected>5x · លឿនណាស់ (ណែនាំ)</option>
+              <option value="8">8x · លឿនបំផុត (Paid Tier)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
             <label for="srtVoiceSelect" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">សម្លេង (Voice)</label>
             <select id="srtVoiceSelect"
               class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]"></select>
           </div>
           <div class="space-y-1">
-            <label for="srtStyleInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">ស្ទីល & អារម្មណ៍ (ស្រេចចិត្ត)</label>
-            <input id="srtStyleInput" type="text" placeholder="ឧ. clear, warm narrator"
+            <div class="flex items-center justify-between gap-2">
+              <label for="srtStyleInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">ស្ទីល & អារម្មណ៍</label>
+              <button id="btnSrtFitStyle" type="button"
+                class="text-xs text-[var(--primary)] hover:underline cursor-pointer whitespace-nowrap km-text">ល្មមម៉ោង SRT</button>
+            </div>
+            <input id="srtStyleInput" type="text" placeholder="ឧ. clear, natural, slightly brisk pace"
               class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]" />
           </div>
         </div>
@@ -2611,9 +2636,9 @@
         return wrapPcmToWav(new Uint8Array(pcm.buffer), sr, 1, 16);
       }
 
-      function buildSinglePayloadFor(text, voice, style) {
+      function buildSinglePayloadFor(text, voice, style, modelOverride) {
         const safeVoice = resolveSafeVoice(voice);
-        const modelInfo = getModelInfo(state.selectedModel);
+        const modelInfo = getModelInfo(modelOverride || state.selectedModel);
         if (modelInfo.api === 'interactions') {
           const annotation = { type: 'speech_metadata' };
           if (style) annotation.style = style;
@@ -2649,10 +2674,14 @@
         };
       }
 
-      async function callSingleTtsSilent(text, voice, style) {
-        const req = buildSinglePayloadFor(text, resolveSafeVoice(voice), style);
+      async function callSingleTtsSilent(text, voice, style, modelOverride, cooldownState) {
+        const req = buildSinglePayloadFor(text, resolveSafeVoice(voice), style, modelOverride);
         let lastErr = null;
-        for (let attempt = 0; attempt < 2; attempt++) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (cooldownState && cooldownState.until > Date.now()) {
+            await new Promise(r => setTimeout(r, cooldownState.until - Date.now()));
+          }
+          if (srtState.cancelled) throw new Error('បានបញ្ឈប់');
           const res = await fetch(req.endpoint, {
             method: 'POST',
             headers: {
@@ -2665,8 +2694,13 @@
           if (!res.ok) {
             const msg = data.error?.message || `HTTP ${res.status}`;
             lastErr = new Error(msg);
-            if ((res.status === 429 || res.status >= 500) && attempt === 0) {
-              await new Promise(r => setTimeout(r, 1200));
+            const isRetryable = res.status === 429 || res.status >= 500;
+            if (isRetryable && attempt < 2) {
+              const delay = (res.status === 429 ? 1800 : 1000) * (attempt + 1) + Math.floor(Math.random() * 450);
+              if (res.status === 429 && cooldownState) {
+                cooldownState.until = Math.max(cooldownState.until, Date.now() + delay);
+              }
+              await new Promise(r => setTimeout(r, delay));
               continue;
             }
             throw lastErr;
@@ -2778,7 +2812,8 @@
             renderSrtCues();
             try {
               const voice = resolveSafeVoice($('srtVoiceSelect').value);
-              const wav = await callSingleTtsSilent(c.text.trim(), voice, $('srtStyleInput').value.trim());
+              const srtModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
+              const wav = await callSingleTtsSilent(c.text.trim(), voice, $('srtStyleInput').value.trim(), srtModel);
               srtState.cueAudios.set(c.uid, wav);
               const decoded = parseWavToFloatMono(wav);
               c.durationMs = Math.round((decoded.samples.length / decoded.sampleRate) * 1000);
@@ -2800,12 +2835,15 @@
         const gapMs = parseInt($('srtGapInput').value, 10) || 250;
         const merged = mergeSrtCuesToWav(srtState.cues, mode, gapMs);
         const voice = resolveSafeVoice($('srtVoiceSelect').value);
+        const srtModel = titlePrefix === 'SRT Demo'
+          ? 'offline-demo'
+          : (($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel);
         const modeLabel = mode === 'sync' ? 'Synced SRT' : `Sequential +${gapMs}ms`;
         const shiftNote = merged.shiftedCount > 0 ? ` · ${merged.shiftedCount} ឃ្លាពន្យារ` : '';
         await presentAudio(
           merged.wavBytes,
           `${titlePrefix || 'SRT Audio'} (${srtState.cues.length} ឃ្លា)`,
-          `${voice} · ${modeLabel}${shiftNote}`,
+          `${voice} · ${srtModel} · ${modeLabel}${shiftNote}`,
           `khmer-srt-${Date.now()}.wav`,
           'srt'
         );
@@ -2815,7 +2853,7 @@
             title: `${titlePrefix || 'SRT Audio'} (${srtState.cues.length} ឃ្លា)`,
             text: srtState.cues.map(c => c.text).join(' | ').slice(0, 300),
             style: $('srtStyleInput').value.trim(),
-            model: titlePrefix === 'SRT Demo' ? 'offline-demo' : state.selectedModel,
+            model: srtModel,
             voice,
             duration: formatDuration(merged.durationSec)
           }, merged.wavBytes);
@@ -2848,6 +2886,16 @@
         $('srtGenLabel').textContent = busy ? 'កំពុងបង្កើតសម្លេង SRT...' : 'បង្កើតសម្លេង SRT (Merged WAV)';
       }
 
+      let srtRenderQueued = false;
+      function scheduleRenderSrtCues() {
+        if (srtRenderQueued) return;
+        srtRenderQueued = true;
+        requestAnimationFrame(() => {
+          srtRenderQueued = false;
+          renderSrtCues();
+        });
+      }
+
       async function runSrtBatch() {
         if (srtState.running) return;
         if (!srtState.cues.length) parseSrtFromInput(false);
@@ -2861,27 +2909,49 @@
 
         const voice = resolveSafeVoice($('srtVoiceSelect').value);
         const style = $('srtStyleInput').value.trim();
+        const srtModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
+        const requested = parseInt(($('srtConcurrencySelect') && $('srtConcurrencySelect').value) || '5', 10) || 5;
+        const total = srtState.cues.length;
+        const pendingQueue = [];
+        let okCount = 0;
+        let failCount = 0;
+        let doneCount = 0;
+
+        for (const c of srtState.cues) {
+          if (c.status === 'done' && srtState.cueAudios.has(c.uid)) {
+            okCount++;
+            doneCount++;
+          } else {
+            pendingQueue.push(c);
+          }
+        }
+
+        const concurrency = Math.max(1, Math.min(requested, Math.max(1, pendingQueue.length)));
+        const cooldownState = { until: 0 };
+        const startedAt = performance.now();
+        let nextIdx = 0;
+        const elapsedSec = () => ((performance.now() - startedAt) / 1000).toFixed(1);
+
         srtState.cancelled = false;
         setSrtBusy(true);
         hideStatus();
 
-        let okCount = 0;
-        let failCount = 0;
-        try {
-          for (let i = 0; i < srtState.cues.length; i++) {
-            if (srtState.cancelled) break;
-            const c = srtState.cues[i];
-            if (c.status === 'done' && srtState.cueAudios.has(c.uid)) {
-              okCount++;
-              continue;
-            }
-            const pct = Math.round((i / srtState.cues.length) * 100);
-            setSrtProgress(pct, `កំពុងបង្កើតឃ្លា ${i + 1} / ${srtState.cues.length}...`);
+        const updateBatchProgress = () => {
+          const pct = Math.round((doneCount / total) * 100);
+          setSrtProgress(pct, `កំពុងបង្កើត ${doneCount}/${total} (${concurrency}x) · ${elapsedSec()}s`);
+        };
+        updateBatchProgress();
+
+        const worker = async () => {
+          while (!srtState.cancelled) {
+            const idx = nextIdx++;
+            if (idx >= pendingQueue.length) break;
+            const c = pendingQueue[idx];
             c.status = 'working';
             c.error = '';
-            renderSrtCues();
+            scheduleRenderSrtCues();
             try {
-              const wav = await callSingleTtsSilent(c.text.trim(), voice, style);
+              const wav = await callSingleTtsSilent(c.text.trim(), voice, style, srtModel, cooldownState);
               srtState.cueAudios.set(c.uid, wav);
               const decoded = parseWavToFloatMono(wav);
               c.durationMs = Math.round((decoded.samples.length / decoded.sampleRate) * 1000);
@@ -2896,17 +2966,27 @@
                 srtState.cancelled = true;
               }
             }
-            renderSrtCues();
+            doneCount++;
+            updateBatchProgress();
+            scheduleRenderSrtCues();
           }
+        };
+
+        try {
+          if (pendingQueue.length > 0) {
+            await Promise.all(Array.from({ length: concurrency }, () => worker()));
+          }
+          renderSrtCues();
 
           if (okCount > 0) {
-            setSrtProgress(98, 'កំពុងបញ្ចូលឃ្លាទាំងអស់ជាឯកសារ WAV...');
+            setSrtProgress(98, `កំពុងបញ្ចូលឃ្លាទាំងអស់ជាឯកសារ WAV... (${elapsedSec()}s)`);
             await rebuildAndShowMergedSrt('SRT Audio', true);
-            setSrtProgress(100, `រួចរាល់! ជោគជ័យ ${okCount}/${srtState.cues.length}${failCount ? ` · បរាជ័យ ${failCount}` : ''}`);
+            const took = elapsedSec();
+            setSrtProgress(100, `រួចរាល់! ${okCount}/${total} ឃ្លា ក្នុង ${took}s (${concurrency}x)${failCount ? ` · បរាជ័យ ${failCount}` : ''}`);
             showStatus(
               failCount
-                ? `បង្កើតបាន ${okCount}/${srtState.cues.length} ឃ្លា (${failCount} ឃ្លាមានកំហុស — ចុច «បង្កើតឃ្លានេះ» ដើម្បី Retry)`
-                : `បង្កើត និងបញ្ចូលសម្លេង SRT ទាំង ${okCount} ឃ្លាជោគជ័យ!`,
+                ? `បង្កើតបាន ${okCount}/${total} ឃ្លា ក្នុង ${took}s (${failCount} ឃ្លាមានកំហុស — ចុច «បង្កើតឃ្លានេះ» ដើម្បី Retry)`
+                : `រួចរាល់លឿន! បង្កើត & បញ្ចូលសម្លេង SRT ទាំង ${okCount} ឃ្លា ក្នុង ${took}s!`,
               failCount ? 'warning' : 'success'
             );
           } else {
@@ -2986,6 +3066,26 @@
           $('srtGapWrap').classList.toggle('hidden', !isSeq);
           $('srtCleanWrap').classList.toggle('hidden', isSeq);
         });
+
+        const srtModelSel = $('srtModelSelect');
+        const srtConcSel = $('srtConcurrencySelect');
+        const fitStyleBtn = $('btnSrtFitStyle');
+        if (srtModelSel) {
+          const savedModel = storage.get('km_tts_srt_model', 'gemini-3.8-flash-lite-tts');
+          if ([...srtModelSel.options].some(o => o.value === savedModel)) srtModelSel.value = savedModel;
+          srtModelSel.addEventListener('change', () => storage.set('km_tts_srt_model', srtModelSel.value));
+        }
+        if (srtConcSel) {
+          const savedConc = storage.get('km_tts_srt_concurrency', '5');
+          if ([...srtConcSel.options].some(o => o.value === savedConc)) srtConcSel.value = savedConc;
+          srtConcSel.addEventListener('change', () => storage.set('km_tts_srt_concurrency', srtConcSel.value));
+        }
+        if (fitStyleBtn) {
+          fitStyleBtn.addEventListener('click', () => {
+            $('srtStyleInput').value = 'clear, natural, slightly brisk pace';
+            showStatus('បានដាក់ស្ទីល «ល្មមម៉ោង SRT» រួចរាល់!', 'success');
+          });
+        }
 
         $('btnGenerateSrt').addEventListener('click', runSrtBatch);
         $('btnCancelSrt').addEventListener('click', () => {
