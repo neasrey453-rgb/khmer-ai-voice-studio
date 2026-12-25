@@ -1,8 +1,8 @@
 {
   "versionCode": 5,
   "versionName": "1.0.5",
-  "webHash": "6cfa626b832d56c72eec5b86038670e274591c687ff63ce67a600251a8899b0c",
+  "webHash": "f9b61dc4c7c7d3a2e5cdade5c09da0e4f00a3862557053796fb23a62fbd52859",
   "webUrl": "https://raw.githubusercontent.com/neasrey453-rgb/khmer-ai-voice-studio/main/index.html",
   "apkUrl": "https://github.com/neasrey453-rgb/khmer-ai-voice-studio/releases/latest/download/khmer-ai-tts-studio.apk",
-  "notes": "Web OTA update from commit 1ee1773b88e7eee276f7b3aff907836a1cd1ea56"
+  "notes": "Web OTA update from commit e75c6fe1f4462a208216135995f21a7b9b559c0a"
 }
