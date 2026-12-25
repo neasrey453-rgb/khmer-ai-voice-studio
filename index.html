@@ -1489,25 +1489,34 @@
         });
       }
 
+      function isValidVoiceId(id) {
+        const s = String(id || '').trim();
+        if (!s) return false;
+        if (PREBUILT_VOICES.some(v => v.id === s)) return true;
+        if (state.extendedVoices.some(v => v.id === s)) return true;
+        if (/^voices?[_\/]/i.test(s)) return true;
+        return /[a-zA-Z]/.test(s) && !/\s/.test(s);
+      }
+
       function resolveSafeVoice(candidate) {
         const v = String(candidate || '').trim();
-        if (v) return v;
+        if (isValidVoiceId(v)) return v;
         const sv = String(state.selectedVoice || '').trim();
-        if (sv) return sv;
+        if (isValidVoiceId(sv)) return sv;
         return 'Kore';
       }
 
       function renderSpeakerSelects() {
-        const voices = getAllVoices();
+        const voices = getAllVoices().filter(v => isValidVoiceId(v.id));
         const prev1 = resolveSafeVoice(els.spk1Voice.value || 'Kore');
         const prev2 = resolveSafeVoice(els.spk2Voice.value || 'Puck');
         const srtSel = $('srtVoiceSelect');
         const prevSrt = resolveSafeVoice(srtSel && srtSel.value);
         const makeOpts = (selected) => {
           const hasSelected = voices.some(v => v.id === selected);
-          const list = hasSelected
-            ? voices
-            : [{ id: selected, name: selected, gender: 'custom', tone: 'Custom' }, ...voices];
+          const list = (!hasSelected && isValidVoiceId(selected))
+            ? [{ id: selected, name: selected, gender: 'custom', tone: 'Custom' }, ...voices]
+            : voices;
           return list.map(v =>
             `<option value="${escapeHtml(v.id)}" ${v.id === selected ? 'selected' : ''}>${escapeHtml(v.name)} (${genderLabel(v.gender)} · ${escapeHtml(v.tone)})</option>`
           ).join('');
@@ -2130,6 +2139,9 @@
       $('btnUseCustomVoice').addEventListener('click', () => {
         const id = els.customVoiceInput.value.trim();
         if (!id) return showStatus('សូមបញ្ចូល Custom Voice ID ជាមុនសិន។', 'warning');
+        if (!isValidVoiceId(id)) {
+          return showStatus(`Voice ID «${id}» មិនត្រឹមត្រូវទេ — សូមប្រើឈ្មោះសម្លេង (ឧ. Kore, Puck) ឬ ID ដែលចាប់ផ្តើមដោយ voice_... ពី Google AI Studio។`, 'error');
+        }
         if (!PREBUILT_VOICES.some(v => v.id === id) && !state.savedCustomVoices.some(v => v.id === id)) {
           state.savedCustomVoices.unshift({
             id,
@@ -3381,6 +3393,8 @@
               ? `ទាំង ${switchedFrom} និង ${activeModel}`
               : activeModel;
             showStatus(`អស់ Quota ប្រចាំថ្ងៃសម្រាប់ ${modelsNote} ហើយ${waitNote}។ សូមប្តូរ API Key ផ្សេង ឬបើក Paid Billing លើ Google AI Studio។`, 'error');
+          } else if (/no matching speaker voice/i.test(msg)) {
+            showStatus(`សម្លេង «${voice}» មិនមាននៅលើ Google AI Studio ទេ។ សូមជ្រើសសម្លេងស្ទូឌីយោ (ឧ. Kore, Puck, Charon) ឬ Voice ID ដែលចាប់ផ្តើមដោយ voice_...។`, 'error');
           } else {
             showStatus('កំហុស 1-Call៖ ' + msg, 'error');
           }
@@ -3993,6 +4007,17 @@
       }
 
       // ---------- Init ----------
+      if (Array.isArray(state.savedCustomVoices)) {
+        const cleaned = state.savedCustomVoices.filter(v => v && isValidVoiceId(v.id));
+        if (cleaned.length !== state.savedCustomVoices.length) {
+          state.savedCustomVoices = cleaned;
+          storage.set(STORAGE_KEYS.savedCustomVoices, JSON.stringify(cleaned));
+        }
+      }
+      if (!isValidVoiceId(state.selectedVoice)) {
+        state.selectedVoice = 'Kore';
+        storage.set(STORAGE_KEYS.voice, 'Kore');
+      }
       if (isSandboxedPreview()) {
         els.sandboxNotice.classList.remove('hidden');
       }
