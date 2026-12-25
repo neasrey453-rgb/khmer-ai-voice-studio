@@ -323,6 +323,7 @@
               class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]">
               <option value="gemini-3.8-flash-lite-tts">⚡ Flash-Lite TTS (លឿន · ច្បាស់ 24kHz · ណែនាំ)</option>
               <option value="gemini-3.8-flash-tts">★ Flash TTS (អារម្មណ៍ខ្ពស់ · ស្ទូឌីយោ)</option>
+              <option value="voxcpm2">🎙️ VoxCPM2 (Clone សម្លេងផ្ទាល់ · ឥតគិតថ្លៃ)</option>
             </select>
           </div>
           <div class="space-y-1">
@@ -353,6 +354,29 @@
               class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]" />
           </div>
           <div class="sm:col-span-2 flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="srtStyleChips"></div>
+        </div>
+
+        <!-- VoxCPM2 Reference Audio Panel (shown when Model = voxcpm2) -->
+        <div id="srtVoxPanel" class="hidden rounded-xl border border-[var(--primary)] bg-[var(--background)] p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold km-text">🎙️ សម្លេងគំរូ VoxCPM2 (មិនបាច់ Google API Key ឬ Paid Tier)</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="block p-2.5 rounded-xl border border-dashed border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer space-y-1">
+              <div class="text-xs font-semibold km-text">ជ្រើសសម្លេងគំរូ (.wav / .mp3)</div>
+              <div id="srtVoxRefInfo" class="text-xs text-[var(--muted-foreground)] truncate km-text">ដាក់សម្លេង voxcpm_...wav ឬ mp3 (5–20s)</div>
+              <input id="srtVoxRefFile" type="file" accept="audio/*,.wav,.mp3,.m4a" class="hidden" />
+            </label>
+            <div class="space-y-1">
+              <label for="srtVoxUrlInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">VoxCPM2 Space / Colab URL</label>
+              <input id="srtVoxUrlInput" type="url" value="https://openbmb-voxcpm-demo.hf.space"
+                placeholder="https://openbmb-voxcpm-demo.hf.space"
+                class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
+            </div>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] km-text">
+            💡 ប្រើប៊ូតុង <strong>«បង្កើតតាម Batch»</strong> ខាងក្រោមដើម្បីអាន SRT តាមសម្លេងគំរូនេះ។ (បើ HF Space ជាប់កម្រិត GPU អាចដាក់ URL ពី Colab ផ្ទាល់ខ្លួន)
+          </p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -2998,7 +3022,121 @@
         return /per day|daily|rpd|requests per day/i.test(String(msg || ''));
       }
 
+      const voxUploadCache = new Map();
+
+      async function audioBytesTo24kWav(arrBuf) {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            const ctx = new AudioCtx();
+            let decoded;
+            try {
+              decoded = await ctx.decodeAudioData(arrBuf.slice(0));
+            } finally {
+              ctx.close().catch(() => {});
+            }
+            const targetRate = 24000;
+            const outLen = Math.max(1, Math.round(decoded.duration * targetRate));
+            const off = new OfflineAudioContext(1, outLen, targetRate);
+            const src = off.createBufferSource();
+            src.buffer = decoded;
+            src.connect(off.destination);
+            src.start(0);
+            const rendered = await off.startRendering();
+            const ch0 = rendered.getChannelData(0);
+            const pcmBytes = new Uint8Array(ch0.length * 2);
+            const dv = new DataView(pcmBytes.buffer);
+            for (let i = 0; i < ch0.length; i++) {
+              const s = Math.max(-1, Math.min(1, ch0[i]));
+              dv.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            return wrapPcmToWav(pcmBytes, targetRate, 1, 16);
+          }
+        } catch (_) {}
+        const raw = new Uint8Array(arrBuf);
+        if (isWavHeader(raw)) return raw;
+        throw new Error('មិនអាចបំប្លែងសម្លេងពី VoxCPM2 ទៅ WAV បានទេ');
+      }
+
+      async function callVoxCpm2Tts(text, style) {
+        const refInput = $('srtVoxRefFile');
+        const refFile = refInput && refInput.files && refInput.files[0];
+        if (!refFile) {
+          throw new Error('សូមជ្រើសឯកសារសម្លេងគំរូ (.wav / .mp3) នៅប្រអប់ VoxCPM2 ជាមុនសិន។');
+        }
+        const rawUrl = ($('srtVoxUrlInput') && $('srtVoxUrlInput').value.trim()) || 'https://openbmb-voxcpm-demo.hf.space';
+        const baseUrl = rawUrl.replace(/\/+$/, '');
+        const cacheKey = `${baseUrl}|${refFile.name}|${refFile.size}|${refFile.lastModified}`;
+        let uploadedPath = voxUploadCache.get(cacheKey);
+
+        if (!uploadedPath) {
+          const fd = new FormData();
+          fd.append('files', refFile, refFile.name || 'ref.wav');
+          const upRes = await fetch(`${baseUrl}/gradio_api/upload`, { method: 'POST', body: fd });
+          if (!upRes.ok) throw new Error(`Upload សម្លេងគំរូទៅ VoxCPM2 បរាជ័យ (HTTP ${upRes.status})`);
+          const upJson = await upRes.json().catch(() => []);
+          uploadedPath = Array.isArray(upJson) ? upJson[0] : '';
+          if (!uploadedPath) throw new Error('VoxCPM2 មិនបានត្រឡប់ path ឯកសារទេ');
+          voxUploadCache.set(cacheKey, uploadedPath);
+        }
+
+        const callRes = await fetch(`${baseUrl}/gradio_api/call/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            data: [
+              text,
+              style || '',
+              { path: uploadedPath, meta: { _type: 'gradio.FileData' } },
+              false,
+              '',
+              2.0,
+              false,
+              false
+            ]
+          })
+        });
+        const callJson = await callRes.json().catch(() => ({}));
+        if (!callRes.ok || !callJson.event_id) {
+          throw new Error(callJson.error || callJson.detail || `VoxCPM2 call error (HTTP ${callRes.status})`);
+        }
+
+        const sseRes = await fetch(`${baseUrl}/gradio_api/call/generate/${callJson.event_id}`);
+        if (!sseRes.ok) throw new Error(`VoxCPM2 stream error (HTTP ${sseRes.status})`);
+        const sseText = await sseRes.text();
+        const blocks = sseText.split(/\r?\n\r?\n/);
+        let audioUrl = '';
+        let errMsg = '';
+        for (const b of blocks) {
+          if (srtState.cancelled) throw new Error('បានបញ្ឈប់');
+          const evMatch = b.match(/^event:\s*(.+)$/m);
+          const dataMatch = b.match(/^data:\s*(.+)$/m);
+          const ev = evMatch ? evMatch[1].trim() : '';
+          const payloadStr = dataMatch ? dataMatch[1].trim() : '';
+          if (ev === 'error') {
+            errMsg = payloadStr || 'VoxCPM2 Space ជាប់កម្រិត GPU ឬមានកំហុស';
+          } else if (ev === 'complete' && payloadStr) {
+            try {
+              const arr = JSON.parse(payloadStr);
+              const item = Array.isArray(arr) ? arr[0] : null;
+              if (item && item.url) audioUrl = item.url;
+              else if (item && item.path) audioUrl = `${baseUrl}/gradio_api/file=${item.path}`;
+            } catch (_) {}
+          }
+        }
+        if (errMsg) throw new Error(errMsg);
+        if (!audioUrl) throw new Error('VoxCPM2 មិនបានត្រឡប់ឯកសារសម្លេងមកវិញទេ (អាចជាប់កម្រិត ZeroGPU)');
+
+        const audioRes = await fetch(audioUrl);
+        if (!audioRes.ok) throw new Error(`ទាញយកសម្លេងពី VoxCPM2 មិនបាន (HTTP ${audioRes.status})`);
+        const arrBuf = await audioRes.arrayBuffer();
+        return audioBytesTo24kWav(arrBuf);
+      }
+
       async function callSingleTtsSilent(text, voice, style, modelOverride, cooldownState) {
+        if (modelOverride === 'voxcpm2') {
+          return callVoxCpm2Tts(text, style);
+        }
         const req = buildSinglePayloadFor(text, resolveSafeVoice(voice), style, modelOverride);
         let lastErr = null;
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -3131,7 +3269,8 @@
             if (srtState.running) return;
             const c = srtState.cues[+btn.dataset.srtRegen];
             if (!c || !c.text.trim()) return;
-            if (!state.apiKey.trim()) {
+            const srtModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
+            if (srtModel !== 'voxcpm2' && !state.apiKey.trim()) {
               switchTab('settings');
               return showStatus('សូមបញ្ចូល Google AI Studio API Key ជាមុនសិន។', 'warning');
             }
@@ -3139,8 +3278,7 @@
             c.error = '';
             renderSrtCues();
             try {
-              const voice = resolveSafeVoice($('srtVoiceSelect').value);
-              const srtModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
+              const voice = srtModel === 'voxcpm2' ? 'VoxCPM2' : resolveSafeVoice($('srtVoiceSelect').value);
               const wav = await callSingleTtsSilent(c.text.trim(), voice, $('srtStyleInput').value.trim(), srtModel);
               srtState.cueAudios.set(c.uid, wav);
               const decoded = parseWavToFloatMono(wav);
@@ -3286,6 +3424,10 @@
 
       async function runSrtOneCall() {
         if (srtState.running) return;
+        let activeModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
+        if (activeModel === 'voxcpm2') {
+          return runSrtBatch();
+        }
         if (!srtState.cues.length) parseSrtFromInput(false);
         if (!srtState.cues.length) {
           return showStatus('សូម Upload ឯកសារ .srt ឬ Paste អត្ថបទ SRT ជាមុនសិន។', 'warning');
@@ -3297,7 +3439,6 @@
 
         const voice = resolveSafeVoice($('srtVoiceSelect').value);
         const style = $('srtStyleInput').value.trim();
-        let activeModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
         let switchedFrom = '';
         const chunks = buildOneCallSrtChunks(srtState.cues, 7000);
         const startedAt = performance.now();
@@ -3429,15 +3570,22 @@
         if (!srtState.cues.length) {
           return showStatus('សូម Upload ឯកសារ .srt ឬ Paste អត្ថបទ SRT ជាមុនសិន។', 'warning');
         }
-        if (!state.apiKey.trim()) {
+        const srtModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
+        if (srtModel === 'voxcpm2') {
+          const refInput = $('srtVoxRefFile');
+          if (!refInput || !refInput.files || !refInput.files[0]) {
+            return showStatus('សូមជ្រើសឯកសារសម្លេងគំរូ (.wav / .mp3) នៅប្រអប់ VoxCPM2 ជាមុនសិន។', 'warning');
+          }
+        } else if (!state.apiKey.trim()) {
           switchTab('settings');
           return showStatus('សូមបញ្ចូល Google AI Studio API Key ជាមុនសិន។', 'warning');
         }
 
-        const voice = resolveSafeVoice($('srtVoiceSelect').value);
+        const voice = srtModel === 'voxcpm2' ? 'VoxCPM2' : resolveSafeVoice($('srtVoiceSelect').value);
         const style = $('srtStyleInput').value.trim();
-        const srtModel = ($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel;
-        const requested = parseInt(($('srtConcurrencySelect') && $('srtConcurrencySelect').value) || '5', 10) || 5;
+        const requested = srtModel === 'voxcpm2'
+          ? 1
+          : (parseInt(($('srtConcurrencySelect') && $('srtConcurrencySelect').value) || '5', 10) || 5);
         const total = srtState.cues.length;
         const pendingQueue = [];
         let okCount = 0;
@@ -3623,10 +3771,36 @@
         const srtModelSel = $('srtModelSelect');
         const srtConcSel = $('srtConcurrencySelect');
         const fitStyleBtn = $('btnSrtFitStyle');
+        const srtVoxPanel = $('srtVoxPanel');
+        const srtVoxRefFile = $('srtVoxRefFile');
+        const srtVoxRefInfo = $('srtVoxRefInfo');
+        const srtVoxUrlIn = $('srtVoxUrlInput');
+        const syncSrtVoxPanel = () => {
+          if (srtVoxPanel && srtModelSel) {
+            srtVoxPanel.classList.toggle('hidden', srtModelSel.value !== 'voxcpm2');
+          }
+        };
         if (srtModelSel) {
           const savedModel = storage.get('km_tts_srt_model', 'gemini-3.8-flash-lite-tts');
           if ([...srtModelSel.options].some(o => o.value === savedModel)) srtModelSel.value = savedModel;
-          srtModelSel.addEventListener('change', () => storage.set('km_tts_srt_model', srtModelSel.value));
+          syncSrtVoxPanel();
+          srtModelSel.addEventListener('change', () => {
+            storage.set('km_tts_srt_model', srtModelSel.value);
+            syncSrtVoxPanel();
+          });
+        }
+        if (srtVoxRefFile && srtVoxRefInfo) {
+          srtVoxRefFile.addEventListener('change', () => {
+            const f = srtVoxRefFile.files && srtVoxRefFile.files[0];
+            srtVoxRefInfo.textContent = f ? `${f.name} (${formatBytes(f.size)})` : 'ដាក់សម្លេង voxcpm_...wav ឬ mp3 (5–20s)';
+          });
+        }
+        if (srtVoxUrlIn) {
+          const savedVoxUrl = storage.get('km_tts_srt_vox_url', '');
+          if (savedVoxUrl) srtVoxUrlIn.value = savedVoxUrl;
+          srtVoxUrlIn.addEventListener('input', () => {
+            storage.set('km_tts_srt_vox_url', srtVoxUrlIn.value.trim());
+          });
         }
         if (srtConcSel) {
           const savedConc = storage.get('km_tts_srt_concurrency', '5');
