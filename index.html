@@ -369,8 +369,8 @@
             </label>
             <div class="space-y-1">
               <label for="srtVoxUrlInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">VoxCPM2 Space / Colab URL</label>
-              <input id="srtVoxUrlInput" type="url" value="https://openbmb-voxcpm-demo.hf.space"
-                placeholder="https://openbmb-voxcpm-demo.hf.space"
+              <input id="srtVoxUrlInput" type="url" value="https://devops-bh-voxcpm2-7.hf.space"
+                placeholder="https://devops-bh-voxcpm2-7.hf.space"
                 class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
             </div>
           </div>
@@ -3058,79 +3058,135 @@
         throw new Error('មិនអាចបំប្លែងសម្លេងពី VoxCPM2 ទៅ WAV បានទេ');
       }
 
+      const VOX_MIRROR_URLS = [
+        'https://devops-bh-voxcpm2-7.hf.space',
+        'https://openbmb-voxcpm-demo.hf.space'
+      ];
+      let activeVoxAbort = null;
+
+      function isVoxCapacityError(msg) {
+        return /queue is full|zerogpu|quota|exceeded|too many|busy|503|429/i.test(String(msg || ''));
+      }
+
+      async function callVoxCpm2OnServer(baseUrl, refFile, text, style) {
+        const ctrl = new AbortController();
+        activeVoxAbort = ctrl;
+        const timer = setTimeout(() => ctrl.abort(), 45000);
+        try {
+          if (srtState.cancelled) throw new Error('បានបញ្ឈប់');
+          const cacheKey = `${baseUrl}|${refFile.name}|${refFile.size}|${refFile.lastModified}`;
+          let uploadedPath = voxUploadCache.get(cacheKey);
+
+          if (!uploadedPath) {
+            const fd = new FormData();
+            fd.append('files', refFile, refFile.name || 'ref.wav');
+            const upRes = await fetch(`${baseUrl}/gradio_api/upload`, { method: 'POST', body: fd, signal: ctrl.signal });
+            if (!upRes.ok) throw new Error(`Upload សម្លេងគំរូទៅ VoxCPM2 បរាជ័យ (HTTP ${upRes.status})`);
+            const upJson = await upRes.json().catch(() => []);
+            uploadedPath = Array.isArray(upJson) ? upJson[0] : '';
+            if (!uploadedPath) throw new Error('VoxCPM2 មិនបានត្រឡប់ path ឯកសារទេ');
+            voxUploadCache.set(cacheKey, uploadedPath);
+          }
+
+          const callRes = await fetch(`${baseUrl}/gradio_api/call/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: ctrl.signal,
+            body: JSON.stringify({
+              data: [
+                text,
+                style || '',
+                { path: uploadedPath, meta: { _type: 'gradio.FileData' } },
+                false,
+                '',
+                2.0,
+                false,
+                false
+              ]
+            })
+          });
+          const callJson = await callRes.json().catch(() => ({}));
+          if (!callRes.ok || !callJson.event_id) {
+            throw new Error(callJson.error || callJson.detail || `VoxCPM2 call error (HTTP ${callRes.status})`);
+          }
+
+          const sseRes = await fetch(`${baseUrl}/gradio_api/call/generate/${callJson.event_id}`, { signal: ctrl.signal });
+          if (!sseRes.ok) throw new Error(`VoxCPM2 stream error (HTTP ${sseRes.status})`);
+          const sseText = await sseRes.text();
+          const blocks = sseText.split(/\r?\n\r?\n/);
+          let audioUrl = '';
+          let errMsg = '';
+          for (const b of blocks) {
+            if (srtState.cancelled) throw new Error('បានបញ្ឈប់');
+            const evMatch = b.match(/^event:\s*(.+)$/m);
+            const dataMatch = b.match(/^data:\s*(.+)$/m);
+            const ev = evMatch ? evMatch[1].trim() : '';
+            const payloadStr = dataMatch ? dataMatch[1].trim() : '';
+            if (ev === 'error') {
+              errMsg = payloadStr || 'VoxCPM2 Space ជាប់កម្រិត GPU ឬមានកំហុស';
+            } else if (ev === 'complete' && payloadStr) {
+              try {
+                const arr = JSON.parse(payloadStr);
+                const item = Array.isArray(arr) ? arr[0] : null;
+                if (item && item.url) audioUrl = item.url;
+                else if (item && item.path) audioUrl = `${baseUrl}/gradio_api/file=${item.path}`;
+              } catch (_) {}
+            }
+          }
+          if (errMsg) throw new Error(errMsg);
+          if (!audioUrl) throw new Error('VoxCPM2 មិនបានត្រឡប់ឯកសារសម្លេងមកវិញទេ (អាចជាប់កម្រិត ZeroGPU)');
+
+          const audioRes = await fetch(audioUrl, { signal: ctrl.signal });
+          if (!audioRes.ok) throw new Error(`ទាញយកសម្លេងពី VoxCPM2 មិនបាន (HTTP ${audioRes.status})`);
+          const arrBuf = await audioRes.arrayBuffer();
+          return audioBytesTo24kWav(arrBuf);
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            throw new Error(srtState.cancelled ? 'បានបញ្ឈប់' : 'VoxCPM2 ចំណាយពេលយូរពេក (>45s) — Space កំពុងជាប់រវល់');
+          }
+          throw err;
+        } finally {
+          clearTimeout(timer);
+          if (activeVoxAbort === ctrl) activeVoxAbort = null;
+        }
+      }
+
       async function callVoxCpm2Tts(text, style) {
         const refInput = $('srtVoxRefFile');
         const refFile = refInput && refInput.files && refInput.files[0];
         if (!refFile) {
           throw new Error('សូមជ្រើសឯកសារសម្លេងគំរូ (.wav / .mp3) នៅប្រអប់ VoxCPM2 ជាមុនសិន។');
         }
-        const rawUrl = ($('srtVoxUrlInput') && $('srtVoxUrlInput').value.trim()) || 'https://openbmb-voxcpm-demo.hf.space';
-        const baseUrl = rawUrl.replace(/\/+$/, '');
-        const cacheKey = `${baseUrl}|${refFile.name}|${refFile.size}|${refFile.lastModified}`;
-        let uploadedPath = voxUploadCache.get(cacheKey);
+        const rawUrl = ($('srtVoxUrlInput') && $('srtVoxUrlInput').value.trim()) || VOX_MIRROR_URLS[0];
+        const primary = rawUrl.replace(/\/+$/, '');
+        const isCustomUrl = !VOX_MIRROR_URLS.includes(primary);
+        const candidates = isCustomUrl
+          ? [primary]
+          : [primary, ...VOX_MIRROR_URLS.filter(u => u !== primary)];
 
-        if (!uploadedPath) {
-          const fd = new FormData();
-          fd.append('files', refFile, refFile.name || 'ref.wav');
-          const upRes = await fetch(`${baseUrl}/gradio_api/upload`, { method: 'POST', body: fd });
-          if (!upRes.ok) throw new Error(`Upload សម្លេងគំរូទៅ VoxCPM2 បរាជ័យ (HTTP ${upRes.status})`);
-          const upJson = await upRes.json().catch(() => []);
-          uploadedPath = Array.isArray(upJson) ? upJson[0] : '';
-          if (!uploadedPath) throw new Error('VoxCPM2 មិនបានត្រឡប់ path ឯកសារទេ');
-          voxUploadCache.set(cacheKey, uploadedPath);
-        }
-
-        const callRes = await fetch(`${baseUrl}/gradio_api/call/generate`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            data: [
-              text,
-              style || '',
-              { path: uploadedPath, meta: { _type: 'gradio.FileData' } },
-              false,
-              '',
-              2.0,
-              false,
-              false
-            ]
-          })
-        });
-        const callJson = await callRes.json().catch(() => ({}));
-        if (!callRes.ok || !callJson.event_id) {
-          throw new Error(callJson.error || callJson.detail || `VoxCPM2 call error (HTTP ${callRes.status})`);
-        }
-
-        const sseRes = await fetch(`${baseUrl}/gradio_api/call/generate/${callJson.event_id}`);
-        if (!sseRes.ok) throw new Error(`VoxCPM2 stream error (HTTP ${sseRes.status})`);
-        const sseText = await sseRes.text();
-        const blocks = sseText.split(/\r?\n\r?\n/);
-        let audioUrl = '';
-        let errMsg = '';
-        for (const b of blocks) {
+        let lastErr = null;
+        for (let i = 0; i < candidates.length; i++) {
           if (srtState.cancelled) throw new Error('បានបញ្ឈប់');
-          const evMatch = b.match(/^event:\s*(.+)$/m);
-          const dataMatch = b.match(/^data:\s*(.+)$/m);
-          const ev = evMatch ? evMatch[1].trim() : '';
-          const payloadStr = dataMatch ? dataMatch[1].trim() : '';
-          if (ev === 'error') {
-            errMsg = payloadStr || 'VoxCPM2 Space ជាប់កម្រិត GPU ឬមានកំហុស';
-          } else if (ev === 'complete' && payloadStr) {
-            try {
-              const arr = JSON.parse(payloadStr);
-              const item = Array.isArray(arr) ? arr[0] : null;
-              if (item && item.url) audioUrl = item.url;
-              else if (item && item.path) audioUrl = `${baseUrl}/gradio_api/file=${item.path}`;
-            } catch (_) {}
+          try {
+            const wav = await callVoxCpm2OnServer(candidates[i], refFile, text, style);
+            if (i > 0 && $('srtVoxUrlInput')) {
+              $('srtVoxUrlInput').value = candidates[i];
+              storage.set('km_tts_srt_vox_url', candidates[i]);
+            }
+            return wav;
+          } catch (err) {
+            lastErr = err;
+            if (srtState.cancelled) throw err;
+            if (i < candidates.length - 1 && isVoxCapacityError(err.message)) {
+              continue;
+            }
+            break;
           }
         }
-        if (errMsg) throw new Error(errMsg);
-        if (!audioUrl) throw new Error('VoxCPM2 មិនបានត្រឡប់ឯកសារសម្លេងមកវិញទេ (អាចជាប់កម្រិត ZeroGPU)');
-
-        const audioRes = await fetch(audioUrl);
-        if (!audioRes.ok) throw new Error(`ទាញយកសម្លេងពី VoxCPM2 មិនបាន (HTTP ${audioRes.status})`);
-        const arrBuf = await audioRes.arrayBuffer();
-        return audioBytesTo24kWav(arrBuf);
+        if (lastErr && isVoxCapacityError(lastErr.message)) {
+          lastErr.isVoxQueueFull = true;
+        }
+        throw lastErr || new Error('VoxCPM2 បរាជ័យ');
       }
 
       async function callSingleTtsSilent(text, voice, style, modelOverride, cooldownState) {
@@ -3592,6 +3648,7 @@
         let failCount = 0;
         let doneCount = 0;
         let hitDailyQuota = false;
+        let hitVoxQueue = false;
 
         for (const c of srtState.cues) {
           if (c.status === 'done' && srtState.cueAudios.has(c.uid)) {
@@ -3640,6 +3697,9 @@
               if (err.isDailyQuota) {
                 hitDailyQuota = true;
                 srtState.cancelled = true;
+              } else if (err.isVoxQueueFull) {
+                hitVoxQueue = true;
+                srtState.cancelled = true;
               } else if (/failed to fetch/i.test(c.error)) {
                 els.sandboxNotice.classList.remove('hidden');
                 srtState.cancelled = true;
@@ -3665,17 +3725,23 @@
             showStatus(
               hitDailyQuota
                 ? `អស់ Quota ប្រចាំថ្ងៃ (Free Tier 10/ថ្ងៃ) — បានបញ្ឈប់ភ្លាម (${okCount}/${total} ឃ្លា)។ សូមប្រើប៊ូតុង «⚡ បង្កើត 1-Call» ឬប្តូរ Model!`
-                : failCount
-                  ? `បង្កើតបាន ${okCount}/${total} ឃ្លា ក្នុង ${took}s (${failCount} ឃ្លាមានកំហុស — ចុច «បង្កើតឃ្លានេះ» ដើម្បី Retry)`
-                  : `រួចរាល់លឿន! បង្កើត & បញ្ចូលសម្លេង SRT ទាំង ${okCount} ឃ្លា ក្នុង ${took}s!`,
-              failCount || hitDailyQuota ? 'warning' : 'success'
+                : hitVoxQueue
+                  ? `VoxCPM2 Space កំពុងពេញជួរ (Queue full) — បានបង្កើត ${okCount}/${total} ឃ្លា។ សូមសាកម្តងទៀតបន្តិចទៀត ឬដាក់ URL Colab ផ្ទាល់ខ្លួន!`
+                  : failCount
+                    ? `បង្កើតបាន ${okCount}/${total} ឃ្លា ក្នុង ${took}s (${failCount} ឃ្លាមានកំហុស — ចុច «បង្កើតឃ្លានេះ» ដើម្បី Retry)`
+                    : `រួចរាល់លឿន! បង្កើត & បញ្ចូលសម្លេង SRT ទាំង ${okCount} ឃ្លា ក្នុង ${took}s!`,
+              failCount || hitDailyQuota || hitVoxQueue ? 'warning' : 'success'
             );
           } else {
-            setSrtProgress(0, hitDailyQuota ? 'អស់ Quota ប្រចាំថ្ងៃ — បានបញ្ឈប់ភ្លាម' : 'បរាជ័យ — មិនមានឃ្លាណាមួយត្រូវបានបង្កើតទេ');
+            setSrtProgress(0, hitDailyQuota ? 'អស់ Quota ប្រចាំថ្ងៃ — បានបញ្ឈប់ភ្លាម' : hitVoxQueue ? 'VoxCPM2 Space កំពុងពេញជួរ — បានបញ្ឈប់ភ្លាម' : 'បរាជ័យ — មិនមានឃ្លាណាមួយត្រូវបានបង្កើតទេ');
             showStatus(
               hitDailyQuota
                 ? `អស់ Quota ប្រចាំថ្ងៃសម្រាប់ ${srtModel}! សូមប្តូរទៅ Model ផ្សេង ហើយចុច «⚡ បង្កើត 1-Call»។`
-                : 'មិនអាចបង្កើតសម្លេង SRT បានទេ។ សូមពិនិត្យ API Key ឬអ៊ីនធឺណិត។',
+                : hitVoxQueue
+                  ? 'VoxCPM2 Hugging Face Space កំពុងពេញជួរ (Queue full 200/200)។ សូមសាកប្តូរទៅ Flash-Lite TTS (1-Call) ឬដាក់ URL VoxCPM2 ផ្ទាល់ខ្លួន (Colab)!'
+                  : srtModel === 'voxcpm2'
+                    ? 'មិនអាចបង្កើតសម្លេងពី VoxCPM2 បានទេ។ សូមពិនិត្យឯកសារសម្លេងគំរូ ឬ URL។'
+                    : 'មិនអាចបង្កើតសម្លេង SRT បានទេ។ សូមពិនិត្យ API Key ឬអ៊ីនធឺណិត។',
               'error'
             );
           }
@@ -3861,7 +3927,10 @@
         $('btnGenerateSrt').addEventListener('click', runSrtBatch);
         $('btnCancelSrt').addEventListener('click', () => {
           srtState.cancelled = true;
-          showStatus('កំពុងបញ្ឈប់បន្ទាប់ពីឃ្លាបច្ចុប្បន្នចប់...', 'info');
+          if (activeVoxAbort) {
+            try { activeVoxAbort.abort(); } catch (_) {}
+          }
+          showStatus('កំពុងបញ្ឈប់...', 'info');
         });
         $('btnDemoSrt').addEventListener('click', runSrtDemo);
       }
