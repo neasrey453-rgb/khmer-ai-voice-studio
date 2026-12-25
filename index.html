@@ -352,6 +352,7 @@
             <input id="srtStyleInput" type="text" placeholder="ឧ. clear, natural, slightly brisk pace"
               class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2.5 text-xs outline-none focus:border-[var(--primary)]" />
           </div>
+          <div class="sm:col-span-2 flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="srtStyleChips"></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -2588,7 +2589,7 @@
         return out;
       }
 
-      function trimSilenceFloat(samples, sampleRate, threshold = 0.008, padMs = 35) {
+      function trimSilenceFloat(samples, sampleRate, threshold = 0.0035, padMs = 75) {
         if (!samples || !samples.length) return samples;
         let start = 0;
         let end = samples.length - 1;
@@ -2598,7 +2599,15 @@
         const pad = Math.round((padMs * sampleRate) / 1000);
         start = Math.max(0, start - pad);
         end = Math.min(samples.length - 1, end + pad);
-        return samples.subarray(start, end + 1);
+        const out = samples.slice(start, end + 1);
+        // Apply gentle 10ms fade-in/out to prevent clicks or abrupt cutoffs
+        const fade = Math.min(Math.floor(out.length / 4), Math.round((10 * sampleRate) / 1000));
+        for (let i = 0; i < fade; i++) {
+          const g = 0.5 * (1 - Math.cos((Math.PI * i) / fade));
+          out[i] *= g;
+          out[out.length - 1 - i] *= g;
+        }
+        return out;
       }
 
       function wsolaTimeStretch(samples, targetLen, sampleRate = 24000) {
@@ -2696,7 +2705,7 @@
           const decoded = parseWavToFloatMono(wav);
           let pcm = resampleTo24kMono(decoded.samples, decoded.sampleRate);
           if (useExactFit) {
-            pcm = trimSilenceFloat(pcm, sr, 0.008, 35);
+            pcm = trimSilenceFloat(pcm, sr, 0.0035, 75);
           }
 
           let startSample;
@@ -3176,7 +3185,7 @@
             const availSamples = Math.max(Math.round(sr * 0.5), targetTotalSamples - leadSamples);
             const dec = parseWavToFloatMono(merged.wavBytes);
             let pcm = resampleTo24kMono(dec.samples, dec.sampleRate);
-            pcm = trimSilenceFloat(pcm, sr, 0.008, 40);
+            pcm = trimSilenceFloat(pcm, sr, 0.0035, 75);
             const maxSpeed = fitMode === 'exact_18' ? 1.8 : 3.2;
             const fitted = fitPcmToDuration(pcm, availSamples, sr, maxSpeed);
             pcm = fitted.pcm;
@@ -3462,9 +3471,50 @@
           if ([...srtConcSel.options].some(o => o.value === savedConc)) srtConcSel.value = savedConc;
           srtConcSel.addEventListener('change', () => storage.set('km_tts_srt_concurrency', srtConcSel.value));
         }
+        const SRT_STYLE_PRESETS = [
+          { label: 'ធម្មជាតិ & ច្បាស់', value: 'clear, natural, articulate narration, steady pace' },
+          { label: 'ល្មមម៉ោង SRT', value: 'clear, natural, slightly brisk pace, clean endings' },
+          { label: 'រន្ធត់ / ភ័យ', value: 'suspenseful, tense, clear articulation, slightly brisk pace' },
+          { label: 'កម្សត់', value: 'emotional, soft, clear pronunciation, gentle pace' },
+          { label: 'រីករាយ', value: 'warm, friendly, upbeat, crisp and clear' },
+          { label: 'ព័ត៌មាន', value: 'authoritative, clear Cambodian news anchor, clean endings' }
+        ];
+        const srtStyleIn = $('srtStyleInput');
+        const srtStyleChips = $('srtStyleChips');
+        const syncSrtStyleChip = () => {
+          if (!srtStyleChips || !srtStyleIn) return;
+          const val = srtStyleIn.value.trim();
+          srtStyleChips.querySelectorAll('.srt-style-chip').forEach(btn => {
+            btn.classList.toggle('chip-active', btn.dataset.srtStyle === val);
+          });
+        };
+        if (srtStyleIn) {
+          const savedStyle = storage.get('km_tts_srt_style', '');
+          if (savedStyle && !srtStyleIn.value) srtStyleIn.value = savedStyle;
+          srtStyleIn.addEventListener('input', () => {
+            storage.set('km_tts_srt_style', srtStyleIn.value.trim());
+            syncSrtStyleChip();
+          });
+        }
+        if (srtStyleChips && srtStyleIn) {
+          srtStyleChips.innerHTML = SRT_STYLE_PRESETS.map(p =>
+            `<button type="button" data-srt-style="${escapeHtml(p.value)}"
+              class="srt-style-chip shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer transition km-text">${escapeHtml(p.label)}</button>`
+          ).join('');
+          srtStyleChips.querySelectorAll('.srt-style-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+              srtStyleIn.value = btn.dataset.srtStyle;
+              storage.set('km_tts_srt_style', srtStyleIn.value);
+              syncSrtStyleChip();
+            });
+          });
+          syncSrtStyleChip();
+        }
         if (fitStyleBtn) {
           fitStyleBtn.addEventListener('click', () => {
-            $('srtStyleInput').value = 'clear, natural, slightly brisk pace';
+            $('srtStyleInput').value = 'clear, natural, slightly brisk pace, clean endings';
+            storage.set('km_tts_srt_style', $('srtStyleInput').value);
+            syncSrtStyleChip();
             showStatus('បានដាក់ស្ទីល «ល្មមម៉ោង SRT» រួចរាល់!', 'success');
           });
         }
