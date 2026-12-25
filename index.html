@@ -363,15 +363,24 @@
               <option value="seq">បន្តបន្ទាប់គ្នា (Sequential)</option>
             </select>
           </div>
+          <div id="srtFitWrap" class="space-y-1">
+            <label for="srtFitModeSelect" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">តម្រឹមប្រវែង (Fit Duration)</label>
+            <select id="srtFitModeSelect"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]">
+              <option value="exact" selected>🎯 ត្រូវម៉ោង SRT ពិត 100% (Auto-Speed)</option>
+              <option value="exact_18">🎯 ត្រូវម៉ោង SRT (លឿនបំផុត 1.8x)</option>
+              <option value="shift">↔ មិនបង្កើនល្បឿន (រំកិលឃ្លា)</option>
+            </select>
+          </div>
           <div id="srtGapWrap" class="hidden space-y-1">
             <label for="srtGapInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">គម្លាតរវាងឃ្លា (ms)</label>
             <input id="srtGapInput" type="number" min="0" max="5000" step="50" value="250"
               class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
           </div>
-          <div id="srtCleanWrap" class="flex items-end pb-1">
+          <div id="srtCleanWrap" class="flex items-end pb-1 sm:col-span-2">
             <label class="flex items-center gap-2 text-xs cursor-pointer select-none km-text">
               <input id="srtStripTags" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 rounded" />
-              <span>លុប tag <code class="font-mono">&lt;i&gt;</code>, <code class="font-mono">{\an8}</code> ស្វ័យប្រវត្តិ</span>
+              <span>លុប tag <code class="font-mono">&lt;i&gt;</code>, <code class="font-mono">{\an8}</code> ស្វ័យប្រវត្តិ · កាត់ស្ងាត់ដើម/ចុង</span>
             </label>
           </div>
         </div>
@@ -2579,32 +2588,159 @@
         return out;
       }
 
-      function mergeSrtCuesToWav(cues, mode, gapMs) {
+      function trimSilenceFloat(samples, sampleRate, threshold = 0.008, padMs = 35) {
+        if (!samples || !samples.length) return samples;
+        let start = 0;
+        let end = samples.length - 1;
+        while (start < end && Math.abs(samples[start]) < threshold) start++;
+        while (end > start && Math.abs(samples[end]) < threshold) end--;
+        if (end <= start) return samples;
+        const pad = Math.round((padMs * sampleRate) / 1000);
+        start = Math.max(0, start - pad);
+        end = Math.min(samples.length - 1, end + pad);
+        return samples.subarray(start, end + 1);
+      }
+
+      function wsolaTimeStretch(samples, targetLen, sampleRate = 24000) {
+        const srcLen = samples.length;
+        if (!srcLen || targetLen <= 0) return new Float32Array(0);
+        if (Math.abs(srcLen - targetLen) <= Math.max(48, srcLen * 0.015)) {
+          return samples;
+        }
+        const winLen = Math.min(Math.round(sampleRate * 0.03), Math.max(64, Math.floor(Math.min(srcLen, targetLen) / 2)));
+        const evenWin = winLen - (winLen & 1);
+        const synHop = Math.max(16, evenWin >> 1);
+        const seekLen = Math.max(16, Math.round(sampleRate * 0.01));
+        const tempo = srcLen / targetLen;
+
+        // Precompute Hanning window (50% overlap sums to 1.0)
+        const hann = new Float32Array(evenWin);
+        for (let i = 0; i < evenWin; i++) {
+          hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (evenWin - 1)));
+        }
+
+        const out = new Float32Array(targetLen);
+        const norm = new Float32Array(targetLen);
+        let srcPos = 0;
+        let outPos = 0;
+        let prevEnd = 0;
+
+        while (outPos < targetLen) {
+          let bestPos = Math.round(srcPos);
+          if (outPos > 0 && seekLen > 0) {
+            const minP = Math.max(0, bestPos - seekLen);
+            const maxP = Math.min(srcLen - evenWin, bestPos + seekLen);
+            let bestScore = -Infinity;
+            // Subsample correlation by 4 for crisp speed on mobile CPUs
+            const refStart = prevEnd;
+            if (refStart >= 0 && refStart + evenWin <= srcLen && maxP >= minP) {
+              for (let p = minP; p <= maxP; p += 2) {
+                let num = 0;
+                for (let k = 0; k < synHop; k += 4) {
+                  num += samples[refStart + k] * samples[p + k];
+                }
+                if (num > bestScore) {
+                  bestScore = num;
+                  bestPos = p;
+                }
+              }
+            }
+          }
+          if (bestPos < 0) bestPos = 0;
+          if (bestPos + evenWin > srcLen) bestPos = Math.max(0, srcLen - evenWin);
+
+          const copyLen = Math.min(evenWin, targetLen - outPos, srcLen - bestPos);
+          for (let i = 0; i < copyLen; i++) {
+            const w = hann[i];
+            out[outPos + i] += samples[bestPos + i] * w;
+            norm[outPos + i] += w;
+          }
+          prevEnd = bestPos + synHop;
+          srcPos += synHop * tempo;
+          outPos += synHop;
+        }
+
+        for (let i = 0; i < targetLen; i++) {
+          if (norm[i] > 1e-4) out[i] /= norm[i];
+        }
+        return out;
+      }
+
+      function fitPcmToDuration(samples, targetSamples, sampleRate, maxSpeed = 3.0) {
+        if (!samples.length || targetSamples <= 0) {
+          return { pcm: samples, speed: 1.0 };
+        }
+        const ratio = samples.length / targetSamples;
+        if (ratio <= 1.02) {
+          return { pcm: samples, speed: 1.0 };
+        }
+        const effSpeed = Math.min(ratio, maxSpeed);
+        const outLen = Math.max(1, Math.round(samples.length / effSpeed));
+        const stretched = wsolaTimeStretch(samples, outLen, sampleRate);
+        return { pcm: stretched, speed: effSpeed };
+      }
+
+      function mergeSrtCuesToWav(cues, mode, gapMs, fitMode = 'exact') {
         const sr = 24000;
         const items = [];
         let cursor = 0;
         let shiftedCount = 0;
+        let spedUpCount = 0;
+        const useExactFit = mode === 'sync' && fitMode !== 'shift';
+        const maxSpeed = fitMode === 'exact_18' ? 1.8 : 3.2;
 
-        for (const cue of cues) {
+        for (let i = 0; i < cues.length; i++) {
+          const cue = cues[i];
           const wav = srtState.cueAudios.get(cue.uid);
           if (!wav) continue;
           const decoded = parseWavToFloatMono(wav);
-          const pcm = resampleTo24kMono(decoded.samples, decoded.sampleRate);
+          let pcm = resampleTo24kMono(decoded.samples, decoded.sampleRate);
+          if (useExactFit) {
+            pcm = trimSilenceFloat(pcm, sr, 0.008, 35);
+          }
+
           let startSample;
+          let speed = 1.0;
           if (mode === 'sync') {
             const desired = Math.round((cue.startMs * sr) / 1000);
-            if (cursor > desired + Math.round(sr * 0.05)) {
-              startSample = cursor;
-              cue.shifted = true;
-              shiftedCount++;
+            if (useExactFit) {
+              // Allow borrowing small silent gap before next cue (up to 350ms, never overlapping!)
+              const nextCue = i + 1 < cues.length ? cues[i + 1] : null;
+              const gapCapMs = nextCue ? Math.max(cue.endMs, Math.min(nextCue.startMs - 30, cue.endMs + 350)) : cue.endMs;
+              const slotEndMs = Math.max(cue.startMs + 250, gapCapMs);
+              const startBase = Math.max(cursor, desired);
+              const targetSamples = Math.max(
+                Math.round(sr * 0.2),
+                Math.round((slotEndMs * sr) / 1000) - startBase
+              );
+              const fitted = fitPcmToDuration(pcm, targetSamples, sr, maxSpeed);
+              pcm = fitted.pcm;
+              speed = fitted.speed;
+              if (speed > 1.03) spedUpCount++;
+              if (cursor > desired + Math.round(sr * 0.06)) {
+                startSample = cursor;
+                cue.shifted = true;
+                shiftedCount++;
+              } else {
+                startSample = startBase;
+                cue.shifted = false;
+              }
             } else {
-              startSample = Math.max(cursor, desired);
-              cue.shifted = false;
+              if (cursor > desired + Math.round(sr * 0.05)) {
+                startSample = cursor;
+                cue.shifted = true;
+                shiftedCount++;
+              } else {
+                startSample = Math.max(cursor, desired);
+                cue.shifted = false;
+              }
             }
           } else {
             startSample = cursor;
             cue.shifted = false;
           }
+
+          cue.speedFactor = speed;
           cue.durationMs = Math.round((pcm.length / sr) * 1000);
           items.push({ startSample, pcm });
           cursor = startSample + pcm.length;
@@ -2616,7 +2752,9 @@
         let totalSamples = cursor;
         if (mode === 'sync' && cues.length) {
           const lastEnd = Math.round((cues[cues.length - 1].endMs * sr) / 1000);
-          totalSamples = Math.max(totalSamples, lastEnd);
+          totalSamples = useExactFit && fitMode === 'exact'
+            ? lastEnd
+            : Math.max(totalSamples, lastEnd);
         }
         if (totalSamples <= 0) totalSamples = sr;
 
@@ -2630,7 +2768,8 @@
         return {
           wavBytes: wrapPcmToWav(new Uint8Array(out.buffer), sr, 1, 16),
           durationSec: totalSamples / sr,
-          shiftedCount
+          shiftedCount,
+          spedUpCount
         };
       }
 
@@ -2852,18 +2991,22 @@
 
       async function rebuildAndShowMergedSrt(titlePrefix, saveToHistory) {
         const mode = $('srtModeSelect').value;
+        const fitMode = ($('srtFitModeSelect') && $('srtFitModeSelect').value) || 'exact';
         const gapMs = parseInt($('srtGapInput').value, 10) || 250;
-        const merged = mergeSrtCuesToWav(srtState.cues, mode, gapMs);
+        const merged = mergeSrtCuesToWav(srtState.cues, mode, gapMs, fitMode);
         const voice = resolveSafeVoice($('srtVoiceSelect').value);
         const srtModel = titlePrefix === 'SRT Demo'
           ? 'offline-demo'
           : (($('srtModelSelect') && $('srtModelSelect').value) || state.selectedModel);
-        const modeLabel = mode === 'sync' ? 'Synced SRT' : `Sequential +${gapMs}ms`;
+        const modeLabel = mode === 'sync'
+          ? (fitMode === 'shift' ? 'Synced (Shift)' : 'Exact SRT')
+          : `Sequential +${gapMs}ms`;
+        const fitNote = merged.spedUpCount > 0 ? ` · ${merged.spedUpCount} ឃ្លា Auto-Speed` : '';
         const shiftNote = merged.shiftedCount > 0 ? ` · ${merged.shiftedCount} ឃ្លាពន្យារ` : '';
         await presentAudio(
           merged.wavBytes,
           `${titlePrefix || 'SRT Audio'} (${srtState.cues.length} ឃ្លា)`,
-          `${voice} · ${srtModel} · ${modeLabel}${shiftNote}`,
+          `${voice} · ${srtModel} · ${modeLabel}${fitNote}${shiftNote}`,
           `khmer-srt-${Date.now()}.wav`,
           'srt'
         );
@@ -3020,13 +3163,44 @@
               }
             }
           }
-          setSrtProgress(96, 'កំពុងរៀបចំឯកសារ WAV...');
-          const merged = concatWavList(wavs, 250);
+          setSrtProgress(96, 'កំពុងតម្រឹមម៉ោង WAV ឱ្យត្រូវ SRT ដើម...');
+          let merged = concatWavList(wavs, 200);
+          let speedInfo = '';
+          const fitMode = ($('srtFitModeSelect') && $('srtFitModeSelect').value) || 'exact';
+          if (fitMode !== 'shift' && srtState.cues.length) {
+            const sr = 24000;
+            const firstStartMs = Math.max(0, srtState.cues[0].startMs || 0);
+            const lastEndMs = Math.max(firstStartMs + 500, srtState.cues[srtState.cues.length - 1].endMs || 0);
+            const targetTotalSamples = Math.round((lastEndMs * sr) / 1000);
+            const leadSamples = Math.round((firstStartMs * sr) / 1000);
+            const availSamples = Math.max(Math.round(sr * 0.5), targetTotalSamples - leadSamples);
+            const dec = parseWavToFloatMono(merged.wavBytes);
+            let pcm = resampleTo24kMono(dec.samples, dec.sampleRate);
+            pcm = trimSilenceFloat(pcm, sr, 0.008, 40);
+            const maxSpeed = fitMode === 'exact_18' ? 1.8 : 3.2;
+            const fitted = fitPcmToDuration(pcm, availSamples, sr, maxSpeed);
+            pcm = fitted.pcm;
+            if (fitted.speed > 1.03) {
+              speedInfo = ` · Auto-Speed ${fitted.speed.toFixed(2)}x`;
+            }
+            const finalLen = fitMode === 'exact'
+              ? targetTotalSamples
+              : Math.max(targetTotalSamples, leadSamples + pcm.length);
+            const out = new Int16Array(finalLen);
+            for (let i = 0; i < pcm.length && leadSamples + i < finalLen; i++) {
+              const clamped = Math.max(-1, Math.min(1, pcm[i]));
+              out[leadSamples + i] = Math.round(clamped * 32767);
+            }
+            merged = {
+              wavBytes: wrapPcmToWav(new Uint8Array(out.buffer), sr, 1, 16),
+              durationSec: finalLen / sr
+            };
+          }
           const took = elapsedSec();
           await presentAudio(
             merged.wavBytes,
             `SRT 1-Call (${srtState.cues.length} ឃ្លា)`,
-            `${voice} · ${activeModel} · ${chunks.length} call(s) · ${took}s`,
+            `${voice} · ${activeModel} · ${chunks.length} call(s)${speedInfo} · ${took}s`,
             `khmer-srt-1call-${Date.now()}.wav`,
             'srt'
           );
@@ -3039,11 +3213,11 @@
             voice,
             duration: formatDuration(merged.durationSec)
           }, merged.wavBytes);
-          setSrtProgress(100, `រួចរាល់ 1-Call! ${srtState.cues.length} ឃ្លា · ${took}s (${chunks.length} call)`);
+          setSrtProgress(100, `រួចរាល់ 1-Call! ${formatDuration(merged.durationSec)}${speedInfo} · ${took}s`);
           showStatus(
             switchedFrom
-              ? `${switchedFrom} អស់ Quota — បានប្តូរទៅ ${activeModel} ស្វ័យប្រវត្តិ & ជោគជ័យ! (${took}s)`
-              : `បង្កើត 1-Call ជោគជ័យ! (${chunks.length} Request · ${took}s · ${formatDuration(merged.durationSec)})`,
+              ? `${switchedFrom} អស់ Quota — បានប្តូរទៅ ${activeModel} & តម្រឹម ${formatDuration(merged.durationSec)} រួចរាល់! (${took}s)`
+              : `បង្កើត 1-Call ជោគជ័យ! ប្រវែង ${formatDuration(merged.durationSec)}${speedInfo} (${took}s)`,
             'success'
           );
           els.audioPlayer.play().catch(() => {});
@@ -3257,8 +3431,23 @@
         modeSel.addEventListener('change', () => {
           const isSeq = modeSel.value === 'seq';
           $('srtGapWrap').classList.toggle('hidden', !isSeq);
+          const fitWrap = $('srtFitWrap');
+          if (fitWrap) fitWrap.classList.toggle('hidden', isSeq);
           $('srtCleanWrap').classList.toggle('hidden', isSeq);
         });
+
+        const srtFitSel = $('srtFitModeSelect');
+        if (srtFitSel) {
+          const savedFit = storage.get('km_tts_srt_fit_mode', 'exact');
+          if ([...srtFitSel.options].some(o => o.value === savedFit)) srtFitSel.value = savedFit;
+          srtFitSel.addEventListener('change', async () => {
+            storage.set('km_tts_srt_fit_mode', srtFitSel.value);
+            if (!srtState.running && srtState.cues.some(c => srtState.cueAudios.has(c.uid))) {
+              await rebuildAndShowMergedSrt('SRT Audio', false);
+              showStatus('បានតម្រឹមម៉ោង WAV ឡើងវិញភ្លាម (មិនប្រើ API)!', 'success');
+            }
+          });
+        }
 
         const srtModelSel = $('srtModelSelect');
         const srtConcSel = $('srtConcurrencySelect');
