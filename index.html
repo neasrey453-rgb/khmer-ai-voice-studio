@@ -521,6 +521,16 @@
         <div id="customVoiceClonePanel" class="hidden space-y-2.5">
           <input id="vrNameInput" type="text" placeholder="ឈ្មោះសម្លេង Clone (ឧ. សម្លេងខ្ញុំ)"
             class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]" />
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold km-text">ឃ្លាយល់ព្រមដែល Google តម្រូវ (អានឱ្យត្រូវពាក្យ)៖</span>
+              <button id="btnCopyConsentPhrase" type="button"
+                class="shrink-0 px-2 py-0.5 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] text-xs cursor-pointer km-text">
+                ចម្លង
+              </button>
+            </div>
+            <div id="vrConsentPhrase" class="text-xs font-mono text-[var(--foreground)] select-all">I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.</div>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <label class="block p-2.5 rounded-xl border border-dashed border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer space-y-1">
               <div class="text-xs font-semibold km-text">1. សម្លេងគំរូ (Source Audio)</div>
@@ -529,7 +539,7 @@
             </label>
             <label class="block p-2.5 rounded-xl border border-dashed border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer space-y-1">
               <div class="text-xs font-semibold km-text">2. សម្លេងយល់ព្រម (Consent Audio)</div>
-              <div id="vrConsentInfo" class="text-xs text-[var(--muted-foreground)] truncate km-text">ម្ចាស់សម្លេងនិយាយយល់ព្រម</div>
+              <div id="vrConsentInfo" class="text-xs text-[var(--muted-foreground)] truncate km-text">អានឃ្លាខាងលើ (ម៉ៃដូចគ្នា)</div>
               <input id="vrConsentFile" type="file" accept="audio/*,.wav,.mp3,.m4a" class="hidden" />
             </label>
           </div>
@@ -538,7 +548,7 @@
             🎙️ បង្កើត Clone Voice (Voice Replication)
           </button>
           <p class="text-xs text-[var(--muted-foreground)] km-text">
-            ⚠️ ថតកន្លែងស្ងាត់ ប្រើម៉ៃដូចគ្នា (WAV 24kHz mono ល្អបំផុត)។ ត្រូវតែមានការអនុញ្ញាតពីម្ចាស់សម្លេង និង Paid Tier លើ Google AI Studio។
+            ✅ App នឹងបម្លែងឯកសារទៅជា <strong>WAV 24kHz mono 16-bit</strong> ដោយស្វ័យប្រវត្តិ។ ថតកន្លែងស្ងាត់ ប្រើម៉ៃដូចគ្នា មិនមែនសម្លេង AI (SynthID) ហើយត្រូវការ API Key ដែលបើកសិទ្ធិ។
           </p>
         </div>
 
@@ -3710,26 +3720,52 @@
         }
       ];
 
-      function fileToBase64Audio(file) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onerror = () => reject(new Error('មិនអាចអានឯកសារសម្លេងបានទេ'));
-          reader.onload = () => {
-            const bytes = new Uint8Array(reader.result);
-            const ext = (file.name || '').split('.').pop().toLowerCase();
-            let mime = file.type || '';
-            if (!mime || mime === 'application/octet-stream') {
-              if (ext === 'wav') mime = 'audio/wav';
-              else if (ext === 'mp3') mime = 'audio/mpeg';
-              else if (ext === 'm4a') mime = 'audio/mp4';
-              else if (ext === 'ogg') mime = 'audio/ogg';
-              else if (ext === 'flac') mime = 'audio/flac';
-              else mime = 'audio/wav';
+      async function fileToBase64Audio(file) {
+        const arrBuf = await file.arrayBuffer();
+        // Convert any uploaded audio (MP3/M4A/WAV/OGG) to 24kHz mono 16-bit PCM WAV as required by Google Voice Replication
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            const ctx = new AudioCtx();
+            let decoded;
+            try {
+              decoded = await ctx.decodeAudioData(arrBuf.slice(0));
+            } finally {
+              ctx.close().catch(() => {});
             }
-            resolve({ mime, data: uint8ToBase64(bytes), size: bytes.length });
-          };
-          reader.readAsArrayBuffer(file);
-        });
+            const targetRate = 24000;
+            const outLen = Math.max(1, Math.round(decoded.duration * targetRate));
+            const off = new OfflineAudioContext(1, outLen, targetRate);
+            const src = off.createBufferSource();
+            src.buffer = decoded;
+            src.connect(off.destination);
+            src.start(0);
+            const rendered = await off.startRendering();
+            const ch0 = rendered.getChannelData(0);
+            const pcmBytes = new Uint8Array(ch0.length * 2);
+            const dv = new DataView(pcmBytes.buffer);
+            for (let i = 0; i < ch0.length; i++) {
+              const s = Math.max(-1, Math.min(1, ch0[i]));
+              dv.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            const wavBytes = wrapPcmToWav(pcmBytes, targetRate, 1, 16);
+            return { mime: 'audio/wav', data: uint8ToBase64(wavBytes), size: wavBytes.length, duration: decoded.duration };
+          }
+        } catch (_) {
+          // Fallback to raw bytes if Web Audio decoding fails
+        }
+        const bytes = new Uint8Array(arrBuf);
+        const ext = (file.name || '').split('.').pop().toLowerCase();
+        let mime = file.type || '';
+        if (!mime || mime === 'application/octet-stream') {
+          if (ext === 'wav') mime = 'audio/wav';
+          else if (ext === 'mp3') mime = 'audio/mpeg';
+          else if (ext === 'm4a') mime = 'audio/mp4';
+          else if (ext === 'ogg') mime = 'audio/ogg';
+          else if (ext === 'flac') mime = 'audio/flac';
+          else mime = 'audio/wav';
+        }
+        return { mime, data: uint8ToBase64(bytes), size: bytes.length, duration: 0 };
       }
 
       function saveCustomVoiceEntry(entry) {
@@ -3902,6 +3938,15 @@
           });
         }
 
+        const btnCopyConsent = $('btnCopyConsentPhrase');
+        if (btnCopyConsent) {
+          btnCopyConsent.addEventListener('click', () => {
+            const phrase = ($('vrConsentPhrase') && $('vrConsentPhrase').textContent.trim()) ||
+              'I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.';
+            copyText(phrase, 'បានចម្លងឃ្លាយល់ព្រមរួចរាល់!');
+          });
+        }
+
         if (btnCreateDesign) {
           btnCreateDesign.addEventListener('click', async () => {
             if (!state.apiKey.trim()) {
@@ -3925,6 +3970,7 @@
                   'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
+                  type: 'prompted',
                   store: true,
                   display_name: name,
                   language_code: 'km-KH',
@@ -3964,8 +4010,8 @@
 
             btnCreateClone.disabled = true;
             const oldText = btnCreateClone.textContent;
-            btnCreateClone.textContent = 'កំពុង Upload & Clone...';
-            showStatus('កំពុងបញ្ជូនសម្លេងទៅ Google Voices API (Replication)...', 'info');
+            btnCreateClone.textContent = 'កំពុងបម្លែង 24kHz & Clone...';
+            showStatus('កំពុងបម្លែងសម្លេងទៅ WAV 24kHz mono និងបញ្ជូនទៅ Google...', 'info');
             try {
               const [srcAudio, conAudio] = await Promise.all([
                 fileToBase64Audio(srcFile),
@@ -3978,6 +4024,7 @@
                   'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
+                  type: 'replicated',
                   store: true,
                   display_name: name,
                   replicated: {
