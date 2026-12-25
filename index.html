@@ -468,6 +468,93 @@
 
     <!-- TAB 3: VOICE LIBRARY -->
     <section id="tab-voices" class="hidden space-y-3">
+      <!-- Custom Voice Studio: Design & Replicate -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold km-text">បង្កើតសម្លេងខ្មែរដើម (Voice Design / Clone)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] km-text">បង្កើត <code class="font-mono">voice_...</code> ID ផ្ទាល់ក្នុង App តាម Google Gemini Voices API</p>
+          </div>
+          <span class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-medium">v1beta</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5" role="tablist">
+          <button id="btnCustomModeDesign" type="button" data-vmode="design"
+            class="chip-active px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold cursor-pointer km-text">
+            ✨ រចនាសម្លេង (Design)
+          </button>
+          <button id="btnCustomModeClone" type="button" data-vmode="clone"
+            class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold cursor-pointer km-text">
+            🎙️ Clone សម្លេង
+          </button>
+        </div>
+
+        <!-- Mode A: Voice Design (type: prompted) -->
+        <div id="customVoiceDesignPanel" class="space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="vdNameInput" type="text" placeholder="ឈ្មោះសម្លេង (ឧ. បុរសខ្មែរភ្នំពេញ)"
+              class="sm:col-span-2 w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]" />
+            <select id="vdGenderSelect"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]">
+              <option value="female">ស្រី (Female)</option>
+              <option value="male">ប្រុស (Male)</option>
+              <option value="neutral">ធម្មតា (Neutral)</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <div class="text-xs text-[var(--muted-foreground)] km-text">គំរូតុងខ្មែរដើម (ចុច ១ ដង)៖</div>
+            <div id="vdPresetChips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <textarea id="vdPromptInput" rows="3"
+            placeholder="ពិពណ៌នាសម្លេងជាភាសាអង់គ្លេស (ឧ. A warm, natural native Cambodian woman from Phnom Penh speaking clear Khmer...)"
+            class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)] resize-y">A warm, natural native Cambodian woman from Phnom Penh in her late 20s speaking clear Khmer with authentic Khmer pronunciation, gentle rhythm, friendly conversational tone, and crisp studio recording quality.</textarea>
+          <button id="btnCreatePromptedVoice" type="button"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hover:opacity-95 km-text">
+            ✨ បង្កើតសម្លេងខ្មែរថ្មី (Create Voice Design)
+          </button>
+          <p class="text-xs text-[var(--muted-foreground)] km-text">
+            💡 មិនបាច់ថតសម្លេងទេ — ត្រូវការ API Key ផ្ទាល់ខ្លួន។ ប្រសិនបើ Free Tier មិនអនុញ្ញាត សូមបើក Paid Tier លើ Google AI Studio។
+          </p>
+        </div>
+
+        <!-- Mode B: Voice Replication (type: replicated) -->
+        <div id="customVoiceClonePanel" class="hidden space-y-2.5">
+          <input id="vrNameInput" type="text" placeholder="ឈ្មោះសម្លេង Clone (ឧ. សម្លេងខ្ញុំ)"
+            class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="block p-2.5 rounded-xl border border-dashed border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer space-y-1">
+              <div class="text-xs font-semibold km-text">1. សម្លេងគំរូ (Source Audio)</div>
+              <div id="vrSourceInfo" class="text-xs text-[var(--muted-foreground)] truncate km-text">ជ្រើសឯកសារ WAV/MP3/M4A (10–30s)</div>
+              <input id="vrSourceFile" type="file" accept="audio/*,.wav,.mp3,.m4a" class="hidden" />
+            </label>
+            <label class="block p-2.5 rounded-xl border border-dashed border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer space-y-1">
+              <div class="text-xs font-semibold km-text">2. សម្លេងយល់ព្រម (Consent Audio)</div>
+              <div id="vrConsentInfo" class="text-xs text-[var(--muted-foreground)] truncate km-text">ម្ចាស់សម្លេងនិយាយយល់ព្រម</div>
+              <input id="vrConsentFile" type="file" accept="audio/*,.wav,.mp3,.m4a" class="hidden" />
+            </label>
+          </div>
+          <button id="btnCreateReplicatedVoice" type="button"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hover:opacity-95 km-text">
+            🎙️ បង្កើត Clone Voice (Voice Replication)
+          </button>
+          <p class="text-xs text-[var(--muted-foreground)] km-text">
+            ⚠️ ថតកន្លែងស្ងាត់ ប្រើម៉ៃដូចគ្នា (WAV 24kHz mono ល្អបំផុត)។ ត្រូវតែមានការអនុញ្ញាតពីម្ចាស់សម្លេង និង Paid Tier លើ Google AI Studio។
+          </p>
+        </div>
+
+        <!-- Saved Custom Voices -->
+        <div id="savedVoicesWrap" class="hidden pt-2 border-t border-[var(--card-border)] space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold km-text">សម្លេងផ្ទាល់ខ្លួនដែលបានរក្សាទុក (<span id="savedVoicesListCount">0</span>)</div>
+            <span class="text-xs text-[var(--muted-foreground)] km-text">ចុច «ប្រើ» ភ្លាម</span>
+          </div>
+          <div id="savedVoicesList" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Mirror player slot for voice previews -->
+      <div id="voicesPlayerSlot"></div>
+
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -487,6 +574,7 @@
 
         <div class="flex gap-1.5 overflow-x-auto no-scrollbar" id="genderFilters">
           <button type="button" data-filter="all" class="filter-chip chip-active shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer km-text">ទាំងអស់ (30)</button>
+          <button type="button" data-filter="custom" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer km-text">ផ្ទាល់ខ្លួន (<span id="savedVoiceCount">0</span>)</button>
           <button type="button" data-filter="female" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer km-text">ស្រី (14)</button>
           <button type="button" data-filter="male" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer km-text">ប្រុស (16)</button>
           <button type="button" data-filter="extended" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer km-text">Extended API (<span id="extVoiceCount">0</span>)</button>
@@ -854,6 +942,7 @@
         model: 'km_tts_model',
         voice: 'km_tts_voice',
         customModels: 'km_tts_custom_models',
+        savedCustomVoices: 'km_tts_saved_custom_voices',
         history: 'km_tts_history'
       };
 
@@ -881,6 +970,7 @@
         customModels: safeParse(storage.get(STORAGE_KEYS.customModels, '[]'), []),
         selectedModel: storage.get(STORAGE_KEYS.model, DEFAULT_MODELS[0].id),
         selectedVoice: storage.get(STORAGE_KEYS.voice, 'Kore'),
+        savedCustomVoices: safeParse(storage.get(STORAGE_KEYS.savedCustomVoices, '[]'), []),
         extendedVoices: [],
         voiceFilter: 'all',
         voiceQuery: '',
@@ -967,7 +1057,14 @@
       }
 
       function getAllVoices() {
-        return [...PREBUILT_VOICES, ...state.extendedVoices];
+        const seen = new Set();
+        const out = [];
+        for (const v of [...(state.savedCustomVoices || []), ...PREBUILT_VOICES, ...state.extendedVoices]) {
+          if (!v || !v.id || seen.has(v.id)) continue;
+          seen.add(v.id);
+          out.push(v);
+        }
+        return out;
       }
 
       function getVoiceInfo(id) {
@@ -1244,7 +1341,9 @@
           ? els.dialoguePlayerSlot
           : targetSlot === 'srt'
             ? $('srtPlayerSlot')
-            : els.studioPlayerSlot;
+            : targetSlot === 'voices'
+              ? $('voicesPlayerSlot')
+              : els.studioPlayerSlot;
         slot.appendChild(els.playerCard);
         els.playerCard.classList.remove('hidden');
 
@@ -1278,7 +1377,7 @@
           if (sec) sec.classList.toggle('hidden', t !== tab);
         });
         if (tab === 'settings') updatePayloadPreview();
-        if (tab === 'studio' || tab === 'dialogue' || tab === 'srt') requestAnimationFrame(drawWaveform);
+        if (tab === 'studio' || tab === 'dialogue' || tab === 'srt' || tab === 'voices') requestAnimationFrame(drawWaveform);
       }
 
       document.querySelectorAll('[role="tab"]').forEach(btn => {
@@ -1480,10 +1579,14 @@
 
       function renderVoiceLibrary() {
         els.extVoiceCount.textContent = String(state.extendedVoices.length);
+        const savedCountEl = $('savedVoiceCount');
+        if (savedCountEl) savedCountEl.textContent = String((state.savedCustomVoices || []).length);
         const q = state.voiceQuery.trim().toLowerCase();
         const source = state.voiceFilter === 'extended'
           ? state.extendedVoices
-          : getAllVoices().filter(v => state.voiceFilter === 'all' || v.gender === state.voiceFilter);
+          : state.voiceFilter === 'custom'
+            ? (state.savedCustomVoices || [])
+            : getAllVoices().filter(v => state.voiceFilter === 'all' || v.gender === state.voiceFilter);
 
         const filtered = source.filter(v => {
           if (!q) return true;
@@ -1914,9 +2017,31 @@
             km: v.description || 'សម្លេងពី Extended Library',
             rec: v.type || 'extended'
           }));
+          let synced = 0;
+          list.forEach(v => {
+            const vType = String(v.type || '').toLowerCase();
+            if (vType === 'prompted' || vType === 'replicated') {
+              const id = v.id || v.name;
+              if (id && !state.savedCustomVoices.some(sv => sv.id === id)) {
+                state.savedCustomVoices.unshift({
+                  id,
+                  name: v.display_name || id,
+                  gender: (v.gender || 'neutral').toLowerCase(),
+                  tone: vType === 'replicated' ? 'Clone · km-KH' : 'Design · km-KH',
+                  km: v.description || 'សម្លេងផ្ទាល់ខ្លួនពី API',
+                  rec: vType
+                });
+                synced++;
+              }
+            }
+          });
+          if (synced > 0) {
+            storage.set(STORAGE_KEYS.savedCustomVoices, JSON.stringify(state.savedCustomVoices));
+            if (typeof renderSavedCustomVoices === 'function') renderSavedCustomVoices();
+          }
           renderVoiceLibrary();
           renderSpeakerSelects();
-          showStatus(`ទាញបាន Extended Voices ចំនួន ${state.extendedVoices.length} សម្លេង!`, 'success');
+          showStatus(`ទាញបាន Extended Voices ចំនួន ${state.extendedVoices.length} សម្លេង${synced ? ` (រក្សាទុក Custom ${synced})` : ''}!`, 'success');
         } catch (err) {
           if (err && /failed to fetch/i.test(err.message)) {
             els.sandboxNotice.classList.remove('hidden');
@@ -2005,12 +2130,25 @@
       $('btnUseCustomVoice').addEventListener('click', () => {
         const id = els.customVoiceInput.value.trim();
         if (!id) return showStatus('សូមបញ្ចូល Custom Voice ID ជាមុនសិន។', 'warning');
+        if (!PREBUILT_VOICES.some(v => v.id === id) && !state.savedCustomVoices.some(v => v.id === id)) {
+          state.savedCustomVoices.unshift({
+            id,
+            name: id.length > 22 ? `${id.slice(0, 18)}…` : id,
+            gender: 'custom',
+            tone: 'Custom ID',
+            km: 'សម្លេងផ្ទាល់ខ្លួន',
+            rec: 'manual'
+          });
+          storage.set(STORAGE_KEYS.savedCustomVoices, JSON.stringify(state.savedCustomVoices));
+          if (typeof renderSavedCustomVoices === 'function') renderSavedCustomVoices();
+        }
         state.selectedVoice = id;
         storage.set(STORAGE_KEYS.voice, id);
         renderSelectedVoice();
+        renderSpeakerSelects();
         renderVoiceLibrary();
         updatePayloadPreview();
-        showStatus(`បានជ្រើស Custom Voice ID: ${id}`, 'success');
+        showStatus(`បានជ្រើស និងរក្សាទុក Custom Voice ID: ${id}`, 'success');
       });
 
       $('btnClearHistory').addEventListener('click', () => {
@@ -3472,6 +3610,7 @@
           srtConcSel.addEventListener('change', () => storage.set('km_tts_srt_concurrency', srtConcSel.value));
         }
         const SRT_STYLE_PRESETS = [
+          { label: 'តុងខ្មែរដើម', value: 'native Cambodian Phnom Penh speaker, natural Khmer accent and rhythm, clear pronunciation, clean endings' },
           { label: 'ធម្មជាតិ & ច្បាស់', value: 'clear, natural, articulate narration, steady pace' },
           { label: 'ល្មមម៉ោង SRT', value: 'clear, natural, slightly brisk pace, clean endings' },
           { label: 'រន្ធត់ / ភ័យ', value: 'suspenseful, tense, clear articulation, slightly brisk pace' },
@@ -3529,6 +3668,330 @@
         $('btnDemoSrt').addEventListener('click', runSrtDemo);
       }
 
+      // ---------- Custom Voice Studio (Voice Design & Replication) ----------
+      const VOICE_DESIGN_PRESETS = [
+        {
+          label: 'ស្ត្រីភ្នំពេញ (កក់ក្តៅ)',
+          name: 'ស្ត្រីខ្មែរភ្នំពេញ',
+          gender: 'female',
+          prompt: 'A warm, natural native Cambodian woman from Phnom Penh in her late 20s speaking clear Khmer with authentic Khmer pronunciation, gentle rhythm, friendly conversational tone, and crisp studio recording quality.'
+        },
+        {
+          label: 'បុរសភ្នំពេញ (និទានរឿង)',
+          name: 'បុរសខ្មែរនិទានរឿង',
+          gender: 'male',
+          prompt: 'A warm, calm native Cambodian man from Phnom Penh in his early 30s speaking clear Khmer with authentic Khmer accent and cadence, smooth storytelling voice, crisp articulation, and clean studio quality.'
+        },
+        {
+          label: 'អ្នកអានព័ត៌មានខ្មែរ',
+          name: 'អ្នកអានព័ត៌មានខ្មែរ',
+          gender: 'male',
+          prompt: 'An authoritative, articulate Cambodian male news anchor speaking native Khmer with crisp diction, steady broadcast cadence, clear sentence endings, and professional studio microphone clarity.'
+        },
+        {
+          label: 'បុរសរន្ធត់ / សង្ខេបរឿង',
+          name: 'សង្ខេបរឿងខ្មែរ',
+          gender: 'male',
+          prompt: 'A deep, dramatic native Cambodian male narrator in his 30s speaking clear Khmer for suspenseful movie recaps and storytelling, controlled intensity, authentic Khmer intonation, and crisp studio audio.'
+        }
+      ];
+
+      function fileToBase64Audio(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('មិនអាចអានឯកសារសម្លេងបានទេ'));
+          reader.onload = () => {
+            const bytes = new Uint8Array(reader.result);
+            const ext = (file.name || '').split('.').pop().toLowerCase();
+            let mime = file.type || '';
+            if (!mime || mime === 'application/octet-stream') {
+              if (ext === 'wav') mime = 'audio/wav';
+              else if (ext === 'mp3') mime = 'audio/mpeg';
+              else if (ext === 'm4a') mime = 'audio/mp4';
+              else if (ext === 'ogg') mime = 'audio/ogg';
+              else if (ext === 'flac') mime = 'audio/flac';
+              else mime = 'audio/wav';
+            }
+            resolve({ mime, data: uint8ToBase64(bytes), size: bytes.length });
+          };
+          reader.readAsArrayBuffer(file);
+        });
+      }
+
+      function saveCustomVoiceEntry(entry) {
+        if (!entry || !entry.id) return;
+        const idx = state.savedCustomVoices.findIndex(v => v.id === entry.id);
+        if (idx >= 0) state.savedCustomVoices.splice(idx, 1);
+        state.savedCustomVoices.unshift(entry);
+        storage.set(STORAGE_KEYS.savedCustomVoices, JSON.stringify(state.savedCustomVoices));
+      }
+
+      function renderSavedCustomVoices() {
+        const wrap = $('savedVoicesWrap');
+        const listEl = $('savedVoicesList');
+        const countEl = $('savedVoicesListCount');
+        const chipCountEl = $('savedVoiceCount');
+        const items = state.savedCustomVoices || [];
+        if (countEl) countEl.textContent = String(items.length);
+        if (chipCountEl) chipCountEl.textContent = String(items.length);
+        if (!wrap || !listEl) return;
+        wrap.classList.toggle('hidden', items.length === 0);
+        listEl.innerHTML = items.map(v => {
+          const isSel = v.id === state.selectedVoice;
+          const typeBadge = v.rec === 'replicated' ? 'Clone' : v.rec === 'prompted' ? 'Design' : 'ID';
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isSel ? 'border-[var(--primary)]' : 'border-[var(--card-border)]'} bg-[var(--background)]">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-xs font-semibold truncate km-text">${escapeHtml(v.name || v.id)}</span>
+                  <span class="shrink-0 px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-medium">${typeBadge}</span>
+                  <span class="shrink-0 text-xs text-[var(--muted-foreground)]">${genderLabel(v.gender)}</span>
+                </div>
+                <div class="text-xs font-mono text-[var(--muted-foreground)] truncate">${escapeHtml(v.id)}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-use-saved="${escapeHtml(v.id)}"
+                  class="px-2.5 py-1 rounded-lg ${isSel ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]'} text-xs font-semibold cursor-pointer km-text">
+                  ${isSel ? 'កំពុងប្រើ' : 'ប្រើ'}
+                </button>
+                <button type="button" data-copy-saved="${escapeHtml(v.id)}" title="ចម្លង ID"
+                  class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs cursor-pointer">
+                  ចម្លង
+                </button>
+                <button type="button" data-del-saved="${escapeHtml(v.id)}" title="លុប"
+                  class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--error)] text-xs text-[var(--muted-foreground)] cursor-pointer">
+                  ×
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+
+        listEl.querySelectorAll('[data-use-saved]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.useSaved;
+            state.selectedVoice = id;
+            storage.set(STORAGE_KEYS.voice, id);
+            renderSelectedVoice();
+            renderSpeakerSelects();
+            const srtSel = $('srtVoiceSelect');
+            if (srtSel) srtSel.value = id;
+            renderVoiceLibrary();
+            renderSavedCustomVoices();
+            updatePayloadPreview();
+            showStatus(`បានជ្រើសសម្លេងផ្ទាល់ខ្លួន: ${getVoiceInfo(id).name}`, 'success');
+          });
+        });
+        listEl.querySelectorAll('[data-copy-saved]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            copyText(btn.dataset.copySaved, 'បានចម្លង Voice ID រួចរាល់!');
+          });
+        });
+        listEl.querySelectorAll('[data-del-saved]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.delSaved;
+            state.savedCustomVoices = state.savedCustomVoices.filter(v => v.id !== id);
+            storage.set(STORAGE_KEYS.savedCustomVoices, JSON.stringify(state.savedCustomVoices));
+            renderSavedCustomVoices();
+            renderSpeakerSelects();
+            renderVoiceLibrary();
+            showStatus('បានលុបសម្លេងចេញពីបញ្ជីរក្សាទុក។', 'info');
+          });
+        });
+      }
+
+      async function handleCreatedVoiceResponse(data, meta) {
+        const voiceId = data.id || data.name || '';
+        if (!voiceId) throw new Error('API មិនបានត្រឡប់ Voice ID មកវិញទេ');
+        saveCustomVoiceEntry({
+          id: voiceId,
+          name: meta.name || data.display_name || voiceId,
+          gender: meta.gender || (data.gender || 'custom').toLowerCase(),
+          tone: meta.type === 'replicated' ? 'Clone · km-KH' : 'Design · km-KH',
+          km: meta.type === 'replicated' ? 'សម្លេង Clone ផ្ទាល់ខ្លួន' : 'សម្លេងខ្មែររចនាផ្ទាល់ខ្លួន',
+          rec: meta.type
+        });
+        state.selectedVoice = voiceId;
+        storage.set(STORAGE_KEYS.voice, voiceId);
+        renderSelectedVoice();
+        renderSpeakerSelects();
+        const srtSel = $('srtVoiceSelect');
+        if (srtSel) srtSel.value = voiceId;
+        renderSavedCustomVoices();
+        renderVoiceLibrary();
+        updatePayloadPreview();
+
+        const sampleB64 = data.sample_audio?.data || data.sampleAudio?.data || '';
+        if (sampleB64) {
+          const raw = base64ToUint8(sampleB64);
+          const wav = isWavHeader(raw) ? raw : wrapPcmToWav(raw, 24000, 1, 16);
+          await presentAudio(wav, `គំរូ៖ ${meta.name || voiceId}`, `${meta.type === 'replicated' ? 'Clone' : 'Voice Design'} · ${voiceId}`, `voice-preview-${Date.now()}.wav`, 'voices');
+          els.audioPlayer.play().catch(() => {});
+        }
+        showStatus(`បង្កើតសម្លេងជោគជ័យ! ID: ${voiceId} (បានជ្រើសប្រើទូទាំង App រួចរាល់)`, 'success');
+      }
+
+      function initCustomVoiceStudio() {
+        const btnDesign = $('btnCustomModeDesign');
+        const btnClone = $('btnCustomModeClone');
+        const panelDesign = $('customVoiceDesignPanel');
+        const panelClone = $('customVoiceClonePanel');
+        const presetWrap = $('vdPresetChips');
+        const vdName = $('vdNameInput');
+        const vdGender = $('vdGenderSelect');
+        const vdPrompt = $('vdPromptInput');
+        const btnCreateDesign = $('btnCreatePromptedVoice');
+        const vrName = $('vrNameInput');
+        const vrSourceFile = $('vrSourceFile');
+        const vrConsentFile = $('vrConsentFile');
+        const vrSourceInfo = $('vrSourceInfo');
+        const vrConsentInfo = $('vrConsentInfo');
+        const btnCreateClone = $('btnCreateReplicatedVoice');
+
+        const setMode = (mode) => {
+          const isDesign = mode === 'design';
+          if (btnDesign) btnDesign.classList.toggle('chip-active', isDesign);
+          if (btnClone) btnClone.classList.toggle('chip-active', !isDesign);
+          if (panelDesign) panelDesign.classList.toggle('hidden', !isDesign);
+          if (panelClone) panelClone.classList.toggle('hidden', isDesign);
+        };
+        if (btnDesign) btnDesign.addEventListener('click', () => setMode('design'));
+        if (btnClone) btnClone.addEventListener('click', () => setMode('clone'));
+
+        if (presetWrap) {
+          presetWrap.innerHTML = VOICE_DESIGN_PRESETS.map((p, i) =>
+            `<button type="button" data-vd-preset="${i}"
+              class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">${escapeHtml(p.label)}</button>`
+          ).join('');
+          presetWrap.querySelectorAll('[data-vd-preset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const p = VOICE_DESIGN_PRESETS[+btn.dataset.vdPreset];
+              if (!p) return;
+              if (vdName) vdName.value = p.name;
+              if (vdGender) vdGender.value = p.gender;
+              if (vdPrompt) vdPrompt.value = p.prompt;
+              presetWrap.querySelectorAll('[data-vd-preset]').forEach(b => b.classList.remove('chip-active'));
+              btn.classList.add('chip-active');
+            });
+          });
+        }
+
+        if (vrSourceFile && vrSourceInfo) {
+          vrSourceFile.addEventListener('change', () => {
+            const f = vrSourceFile.files && vrSourceFile.files[0];
+            vrSourceInfo.textContent = f ? `${f.name} (${formatBytes(f.size)})` : 'ជ្រើសឯកសារ WAV/MP3/M4A (10–30s)';
+          });
+        }
+        if (vrConsentFile && vrConsentInfo) {
+          vrConsentFile.addEventListener('change', () => {
+            const f = vrConsentFile.files && vrConsentFile.files[0];
+            vrConsentInfo.textContent = f ? `${f.name} (${formatBytes(f.size)})` : 'ម្ចាស់សម្លេងនិយាយយល់ព្រម';
+          });
+        }
+
+        if (btnCreateDesign) {
+          btnCreateDesign.addEventListener('click', async () => {
+            if (!state.apiKey.trim()) {
+              switchTab('settings');
+              return showStatus('សូមបញ្ចូល API Key ជាមុនសិន ដើម្បីបង្កើតសម្លេង។', 'warning');
+            }
+            const prompt = (vdPrompt && vdPrompt.value.trim()) || '';
+            if (!prompt) return showStatus('សូមបញ្ចូលការពិពណ៌នាសម្លេង (Prompt) ជាមុនសិន។', 'warning');
+            const name = (vdName && vdName.value.trim()) || 'Khmer Custom Voice';
+            const gender = (vdGender && vdGender.value) || 'female';
+
+            btnCreateDesign.disabled = true;
+            const oldText = btnCreateDesign.textContent;
+            btnCreateDesign.textContent = 'កំពុងបង្កើតសម្លេង...';
+            showStatus('កំពុងហៅ Google Voices API (Voice Design)...', 'info');
+            try {
+              const res = await fetch('https://generativelanguage.googleapis.com/v1beta/voices', {
+                method: 'POST',
+                headers: {
+                  'x-goog-api-key': state.apiKey.trim(),
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                  store: true,
+                  display_name: name,
+                  language_code: 'km-KH',
+                  gender,
+                  prompted: { input: prompt }
+                })
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+              await handleCreatedVoiceResponse(data, { name, gender, type: 'prompted' });
+            } catch (err) {
+              if (err && /failed to fetch/i.test(err.message)) {
+                els.sandboxNotice.classList.remove('hidden');
+                showStatus('Failed to fetch — ផ្ទាំង Preview នេះបិទការតភ្ជាប់ API ទៅក្រៅ។', 'error');
+              } else {
+                showStatus(`បង្កើត Voice Design មិនបានទេ៖ ${err.message}`, 'error');
+              }
+            } finally {
+              btnCreateDesign.disabled = false;
+              btnCreateDesign.textContent = oldText;
+            }
+          });
+        }
+
+        if (btnCreateClone) {
+          btnCreateClone.addEventListener('click', async () => {
+            if (!state.apiKey.trim()) {
+              switchTab('settings');
+              return showStatus('សូមបញ្ចូល API Key ជាមុនសិន ដើម្បី Clone សម្លេង។', 'warning');
+            }
+            const srcFile = vrSourceFile && vrSourceFile.files && vrSourceFile.files[0];
+            const conFile = vrConsentFile && vrConsentFile.files && vrConsentFile.files[0];
+            if (!srcFile || !conFile) {
+              return showStatus('សូមជ្រើសទាំង Source Audio និង Consent Audio ជាមុនសិន។', 'warning');
+            }
+            const name = (vrName && vrName.value.trim()) || 'My Cloned Khmer Voice';
+
+            btnCreateClone.disabled = true;
+            const oldText = btnCreateClone.textContent;
+            btnCreateClone.textContent = 'កំពុង Upload & Clone...';
+            showStatus('កំពុងបញ្ជូនសម្លេងទៅ Google Voices API (Replication)...', 'info');
+            try {
+              const [srcAudio, conAudio] = await Promise.all([
+                fileToBase64Audio(srcFile),
+                fileToBase64Audio(conFile)
+              ]);
+              const res = await fetch('https://generativelanguage.googleapis.com/v1beta/voices', {
+                method: 'POST',
+                headers: {
+                  'x-goog-api-key': state.apiKey.trim(),
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                  store: true,
+                  display_name: name,
+                  replicated: {
+                    source_audio: { mime_type: srcAudio.mime, data: srcAudio.data },
+                    consent_audio: { mime_type: conAudio.mime, data: conAudio.data }
+                  }
+                })
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+              await handleCreatedVoiceResponse(data, { name, gender: 'custom', type: 'replicated' });
+            } catch (err) {
+              if (err && /failed to fetch/i.test(err.message)) {
+                els.sandboxNotice.classList.remove('hidden');
+                showStatus('Failed to fetch — ផ្ទាំង Preview នេះបិទការតភ្ជាប់ API ទៅក្រៅ។', 'error');
+              } else {
+                showStatus(`Clone Voice មិនបានទេ៖ ${err.message}`, 'error');
+              }
+            } finally {
+              btnCreateClone.disabled = false;
+              btnCreateClone.textContent = oldText;
+            }
+          });
+        }
+
+        renderSavedCustomVoices();
+      }
+
       // ---------- Init ----------
       if (isSandboxedPreview()) {
         els.sandboxNotice.classList.remove('hidden');
@@ -3545,6 +4008,7 @@
       updatePayloadPreview();
       initOtaControls();
       initSrtStudio();
+      initCustomVoiceStudio();
     })();
   </script>
 </body>
