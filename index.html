@@ -374,8 +374,13 @@
                 class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-2.5 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
             </div>
           </div>
+          <div class="space-y-1">
+            <label for="srtVoxHfTokenInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">Hugging Face Token (ស្រេចចិត្ត · hf_... ដើម្បីបើក ZeroGPU)</label>
+            <input id="srtVoxHfTokenInput" type="password" placeholder="hf_... (យកពី huggingface.co/settings/tokens)"
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-2.5 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
+          </div>
           <p class="text-xs text-[var(--muted-foreground)] km-text">
-            💡 ប្រើប៊ូតុង <strong>«បង្កើតតាម Batch»</strong> ខាងក្រោមដើម្បីអាន SRT តាមសម្លេងគំរូនេះ។ (បើ HF Space ជាប់កម្រិត GPU អាចដាក់ URL ពី Colab ផ្ទាល់ខ្លួន)
+            💡 Server សាធារណៈ HF ត្រូវការ <strong>HF Token (ឥតគិតថ្លៃ)</strong> ឬបើចង់លឿនមិនជាប់ជួរ សូមបើក <a href="https://colab.research.google.com/github/neasrey453-rgb/khmer-ai-voice-studio/blob/main/tools/VoxCPM2_Colab_SRT.ipynb" target="_blank" rel="noopener" class="text-[var(--primary)] underline">Google Colab (ឥតគិតថ្លៃ)</a> រួចយកលីង <code class="font-mono">.gradio.live</code> មកបិទភ្ជាប់ខាងលើ។
           </p>
         </div>
 
@@ -3072,6 +3077,10 @@
         const ctrl = new AbortController();
         activeVoxAbort = ctrl;
         const timer = setTimeout(() => ctrl.abort(), 45000);
+        const hfToken = ($('srtVoxHfTokenInput') && $('srtVoxHfTokenInput').value.trim()) || '';
+        const authHeaders = (hfToken && /\.hf\.space/i.test(baseUrl))
+          ? { 'Authorization': `Bearer ${hfToken}` }
+          : {};
         try {
           if (srtState.cancelled) throw new Error('បានបញ្ឈប់');
           const cacheKey = `${baseUrl}|${refFile.name}|${refFile.size}|${refFile.lastModified}`;
@@ -3080,7 +3089,12 @@
           if (!uploadedPath) {
             const fd = new FormData();
             fd.append('files', refFile, refFile.name || 'ref.wav');
-            const upRes = await fetch(`${baseUrl}/gradio_api/upload`, { method: 'POST', body: fd, signal: ctrl.signal });
+            const upRes = await fetch(`${baseUrl}/gradio_api/upload`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: fd,
+              signal: ctrl.signal
+            });
             if (!upRes.ok) throw new Error(`Upload សម្លេងគំរូទៅ VoxCPM2 បរាជ័យ (HTTP ${upRes.status})`);
             const upJson = await upRes.json().catch(() => []);
             uploadedPath = Array.isArray(upJson) ? upJson[0] : '';
@@ -3090,7 +3104,7 @@
 
           const callRes = await fetch(`${baseUrl}/gradio_api/call/generate`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { ...authHeaders, 'Content-Type': 'application/json' },
             signal: ctrl.signal,
             body: JSON.stringify({
               data: [
@@ -3110,7 +3124,10 @@
             throw new Error(callJson.error || callJson.detail || `VoxCPM2 call error (HTTP ${callRes.status})`);
           }
 
-          const sseRes = await fetch(`${baseUrl}/gradio_api/call/generate/${callJson.event_id}`, { signal: ctrl.signal });
+          const sseRes = await fetch(`${baseUrl}/gradio_api/call/generate/${callJson.event_id}`, {
+            headers: authHeaders,
+            signal: ctrl.signal
+          });
           if (!sseRes.ok) throw new Error(`VoxCPM2 stream error (HTTP ${sseRes.status})`);
           const sseText = await sseRes.text();
           const blocks = sseText.split(/\r?\n\r?\n/);
@@ -3136,7 +3153,7 @@
           if (errMsg) throw new Error(errMsg);
           if (!audioUrl) throw new Error('VoxCPM2 មិនបានត្រឡប់ឯកសារសម្លេងមកវិញទេ (អាចជាប់កម្រិត ZeroGPU)');
 
-          const audioRes = await fetch(audioUrl, { signal: ctrl.signal });
+          const audioRes = await fetch(audioUrl, { headers: authHeaders, signal: ctrl.signal });
           if (!audioRes.ok) throw new Error(`ទាញយកសម្លេងពី VoxCPM2 មិនបាន (HTTP ${audioRes.status})`);
           const arrBuf = await audioRes.arrayBuffer();
           return audioBytesTo24kWav(arrBuf);
@@ -3866,6 +3883,14 @@
           if (savedVoxUrl) srtVoxUrlIn.value = savedVoxUrl;
           srtVoxUrlIn.addEventListener('input', () => {
             storage.set('km_tts_srt_vox_url', srtVoxUrlIn.value.trim());
+          });
+        }
+        const srtVoxHfIn = $('srtVoxHfTokenInput');
+        if (srtVoxHfIn) {
+          const savedHf = storage.get('km_tts_hf_token', '');
+          if (savedHf) srtVoxHfIn.value = savedHf;
+          srtVoxHfIn.addEventListener('input', () => {
+            storage.set('km_tts_hf_token', srtVoxHfIn.value.trim());
           });
         }
         if (srtConcSel) {
