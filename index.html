@@ -78,48 +78,62 @@
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
   <div class="max-w-3xl mx-auto px-3 sm:px-5 py-4 pb-24 space-y-4">
 
-    <!-- Header -->
+    <!-- Pro Header -->
     <header class="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
-      <div class="min-w-0">
-        <h1 class="text-lg sm:text-xl font-bold tracking-tight truncate km-text">
-          ស្ទូឌីយោសម្លេងខ្មែរ AI
-        </h1>
-        <p class="text-xs text-[var(--muted-foreground)] truncate km-text">
-          Google AI Studio · 30+ សម្លេង (ប្រុស/ស្រី) · គ្រប់ Gemini TTS Model
-        </p>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-2xl shrink-0 flex items-center justify-center bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="3" y="10" width="2.4" height="4" rx="1.2" />
+            <rect x="7.2" y="6.5" width="2.4" height="11" rx="1.2" />
+            <rect x="11.4" y="3.5" width="2.4" height="17" rx="1.2" />
+            <rect x="15.6" y="7.5" width="2.4" height="9" rx="1.2" />
+            <rect x="19.8" y="10" width="2.4" height="4" rx="1.2" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate km-text">
+              ស្ទូឌីយោសម្លេងខ្មែរ AI
+            </h1>
+            <span class="shrink-0 px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[10px] font-bold tracking-wider uppercase">PRO</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate km-text">
+            Google AI Studio · SRT Sync · Voice Studio
+          </p>
+        </div>
       </div>
       <button id="btnOpenSettings" type="button"
-        class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer transition">
+        class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer transition shadow-sm active:scale-95">
         <span id="keyStatusDot" class="w-2 h-2 rounded-full bg-[var(--warning)]"></span>
-        <span>API Key</span>
+        <span>API &amp; កំណត់</span>
       </button>
     </header>
 
     <!-- Navigation Tabs -->
-    <nav class="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist">
+    <nav class="flex gap-1.5 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-sm" role="tablist">
       <button type="button" role="tab" data-tab="studio" aria-selected="true"
-        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
-        បង្កើតសម្លេង
+        class="tab-btn shrink-0 whitespace-nowrap px-3 py-2 rounded-xl border border-transparent text-xs font-semibold cursor-pointer transition km-text">
+        🎙️ បង្កើតសម្លេង
       </button>
       <button type="button" role="tab" data-tab="dialogue" aria-selected="false"
-        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
-        សន្ទនា ២ នាក់
+        class="tab-btn shrink-0 whitespace-nowrap px-3 py-2 rounded-xl border border-transparent text-xs font-semibold cursor-pointer transition km-text">
+        💬 សន្ទនា ២ នាក់
       </button>
       <button type="button" role="tab" data-tab="srt" aria-selected="false"
-        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
-        SRT ជាសម្លេង
+        class="tab-btn shrink-0 whitespace-nowrap px-3 py-2 rounded-xl border border-transparent text-xs font-semibold cursor-pointer transition km-text">
+        🎬 SRT ជាសម្លេង
       </button>
       <button type="button" role="tab" data-tab="voices" aria-selected="false"
-        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
-        បណ្ណាល័យសម្លេង
+        class="tab-btn shrink-0 whitespace-nowrap px-3 py-2 rounded-xl border border-transparent text-xs font-semibold cursor-pointer transition km-text">
+        📚 បណ្ណាល័យសម្លេង
       </button>
       <button type="button" role="tab" data-tab="history" aria-selected="false"
-        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
-        ប្រវត្តិ (<span id="historyCount">0</span>)
+        class="tab-btn shrink-0 whitespace-nowrap px-3 py-2 rounded-xl border border-transparent text-xs font-semibold cursor-pointer transition km-text">
+        🕒 ប្រវត្តិ (<span id="historyCount">0</span>)
       </button>
       <button type="button" role="tab" data-tab="settings" aria-selected="false"
-        class="tab-btn shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer transition km-text">
-        កំណត់ & Model
+        class="tab-btn shrink-0 whitespace-nowrap px-3 py-2 rounded-xl border border-transparent text-xs font-semibold cursor-pointer transition km-text">
+        ⚙️ កំណត់
       </button>
     </nav>
 
@@ -655,16 +669,44 @@
       </div>
     </section>
 
-    <!-- TAB 5: SETTINGS & MODELS -->
+    <!-- TAB 5: SETTINGS & PRO TOOLS -->
     <section id="tab-settings" class="hidden space-y-4">
-      <!-- API Key Configuration -->
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+      <!-- Pro Studio Status Overview -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-sm font-bold km-text">⚙️ ផ្ទាំងកំណត់ Personal Pro</span>
+          </div>
+          <span class="shrink-0 px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold">Studio Ready</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-2.5 space-y-0.5">
+            <div class="text-[11px] text-[var(--muted-foreground)] km-text">ស្ថានភាព API</div>
+            <div id="proStatKey" class="text-xs font-bold truncate km-text">មិនទាន់កំណត់</div>
+          </div>
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-2.5 space-y-0.5">
+            <div class="text-[11px] text-[var(--muted-foreground)] km-text">Model កំពុងប្រើ</div>
+            <div id="proStatModel" class="text-xs font-bold font-mono truncate">Flash-Lite</div>
+          </div>
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-2.5 space-y-0.5">
+            <div class="text-[11px] text-[var(--muted-foreground)] km-text">សម្លេងលំនាំដើម</div>
+            <div id="proStatVoice" class="text-xs font-bold truncate km-text">Kore</div>
+          </div>
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-2.5 space-y-0.5">
+            <div class="text-[11px] text-[var(--muted-foreground)] km-text">សម្លេងបានរក្សាទុក</div>
+            <div id="proStatHistory" class="text-xs font-bold tabular-nums km-text">0 ឯកសារ</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. API Key Configuration -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 shadow-sm">
         <div class="flex items-start justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold km-text">Google AI Studio API Key</h2>
-            <p class="text-xs text-[var(--muted-foreground)] km-text">រក្សាទុកតែក្នុងឧបករណ៍អ្នកប៉ុណ្ណោះ (localStorage) · ផ្ញើផ្ទាល់ទៅ <code class="font-mono">generativelanguage.googleapis.com</code></p>
+            <h2 class="text-sm font-semibold km-text">🔑 Google AI Studio API Key</h2>
+            <p class="text-xs text-[var(--muted-foreground)] km-text">រក្សាទុកដោយសុវត្ថិភាពលើឧបករណ៍អ្នកផ្ទាល់ (localStorage)</p>
           </div>
-          <span id="settingsKeyBadge" class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md border border-[var(--border)] text-xs font-medium km-text">មិនទាន់កំណត់</span>
+          <span id="settingsKeyBadge" class="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full border border-[var(--border)] text-xs font-semibold km-text">មិនទាន់កំណត់</span>
         </div>
 
         <div class="flex gap-2">
@@ -672,40 +714,38 @@
             placeholder="AIzaSy..."
             class="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2.5 text-xs font-mono outline-none focus:border-[var(--primary)]" />
           <button id="btnToggleKey" type="button"
-            class="shrink-0 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">
+            class="shrink-0 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
             បង្ហាញ
           </button>
         </div>
 
-        <div class="flex flex-wrap gap-2">
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           <button id="btnSaveKey" type="button"
             class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
-            រក្សាទុក API Key
+            រក្សាទុក Key
           </button>
           <button id="btnTestKey" type="button"
             class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
             សាកល្បងតភ្ជាប់
           </button>
           <button id="btnClearKey" type="button"
-            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--error)] text-xs text-[var(--muted-foreground)] cursor-pointer whitespace-nowrap km-text">
+            class="col-span-2 sm:col-span-1 px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--error)] text-xs text-[var(--muted-foreground)] cursor-pointer whitespace-nowrap km-text">
             លុប Key
           </button>
         </div>
       </div>
 
-      <!-- Model Catalog & Custom Model -->
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+      <!-- 2. Model Catalog & Custom Model -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 shadow-sm">
         <div>
-          <h2 class="text-sm font-semibold km-text">បញ្ជី Gemini TTS Models</h2>
-          <p class="text-xs text-[var(--muted-foreground)] km-text">គាំទ្រទាំង <code class="font-mono">v1beta/interactions</code> (Gemini 3.8) និង <code class="font-mono">generateContent</code> (Legacy)</p>
+          <h2 class="text-sm font-semibold km-text">🤖 ម៉ូដែលសម្លេង AI (Gemini TTS Models)</h2>
+          <p class="text-xs text-[var(--muted-foreground)] km-text">ជ្រើសរើសម៉ូដែលសម្រាប់ Studio &amp; សន្ទនា (ឬបន្ថែម Model ID ថ្មី)</p>
         </div>
         <div id="modelCatalog" class="space-y-2"></div>
 
-        <div class="pt-3 border-t border-[var(--card-border)] space-y-2">
-          <label for="customModelInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">
-            បន្ថែម Model ID ផ្ទាល់ខ្លួន
-          </label>
-          <div class="flex gap-2">
+        <details class="pt-2 border-t border-[var(--card-border)]">
+          <summary class="text-xs font-semibold text-[var(--muted-foreground)] cursor-pointer select-none km-text">+ បន្ថែម Model ID ផ្ទាល់ខ្លួន</summary>
+          <div class="mt-2.5 flex gap-2">
             <input id="customModelInput" type="text" placeholder="ឧ. gemini-3.8-flash-tts"
               class="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
             <select id="customModelApi"
@@ -718,85 +758,88 @@
               បន្ថែម
             </button>
           </div>
-        </div>
+        </details>
       </div>
 
-      <!-- App Auto-Update (OTA Web + APK) -->
-      <div id="otaCard" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+      <!-- 3. App Auto-Update (OTA Web + APK) -->
+      <div id="otaCard" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 shadow-sm">
         <div class="flex items-start justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold km-text">Auto Update កម្មវិធី (OTA & APK)</h2>
-            <p class="text-xs text-[var(--muted-foreground)] km-text">ដាក់ URL នៃ <code class="font-mono">version.json</code> ឬ <code class="font-mono">index.html</code> លើ GitHub / Server — រាល់ពេលអ្នកកែកូដ រួច push កម្មវិធីនឹង Update ដោយស្វ័យប្រវត្តិ។</p>
+            <h2 class="text-sm font-semibold km-text">🔄 អាប់ដេតកម្មវិធី (Auto Update)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] km-text">ទទួលមុខងារថ្មីៗដោយស្វ័យប្រវត្តិ មិនបាច់ដំឡើង APK ឡើងវិញ</p>
           </div>
-          <span id="appVersionBadge" class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-mono">v1.0.0</span>
+          <span id="appVersionBadge" class="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-mono font-semibold">v1.0.5</span>
         </div>
 
-        <div class="space-y-2">
-          <label for="updateUrlInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">Update URL (<code class="font-mono">version.json</code> ឬ raw <code class="font-mono">index.html</code>)</label>
-          <input id="updateUrlInput" type="url" autocomplete="off" spellcheck="false"
-            placeholder="https://raw.githubusercontent.com/neasrey453-rgb/khmer-ai-voice-studio/main/version.json"
-            class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2.5 text-xs font-mono outline-none focus:border-[var(--primary)]" />
-        </div>
-
-        <label class="flex items-center gap-2 text-xs cursor-pointer select-none km-text">
-          <input id="autoUpdateToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 rounded" />
+        <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-[var(--card-border)] bg-[var(--background)] text-xs cursor-pointer select-none km-text">
           <span>ពិនិត្យ និង Update ដោយស្វ័យប្រវត្តិពេលបើកកម្មវិធី</span>
+          <input id="autoUpdateToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 rounded shrink-0" />
         </label>
 
         <div class="flex flex-wrap gap-2">
-          <button id="btnSaveUpdateUrl" type="button"
-            class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
-            រក្សាទុក URL
-          </button>
           <button id="btnCheckUpdate" type="button"
-            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
-            ↻ Update Now (ពិនិត្យ & អាប់ដេត)
+            class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+            ↻ ពិនិត្យ &amp; Update Now
           </button>
           <button id="btnRestoreBundled" type="button"
-            class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--warning)] text-xs text-[var(--muted-foreground)] cursor-pointer whitespace-nowrap km-text">
+            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--warning)] text-xs text-[var(--muted-foreground)] cursor-pointer whitespace-nowrap km-text">
             ត្រឡប់កំណែដើម
           </button>
         </div>
 
-        <div id="otaStatusText" class="text-xs text-[var(--muted-foreground)] font-mono break-all"></div>
+        <details class="pt-2 border-t border-[var(--card-border)]">
+          <summary class="text-xs font-medium text-[var(--muted-foreground)] cursor-pointer select-none km-text">កំណត់ Update Server URL (កម្រិតខ្ពស់)</summary>
+          <div class="mt-2.5 space-y-2">
+            <label for="updateUrlInput" class="block text-xs font-medium text-[var(--muted-foreground)] km-text">Update URL (<code class="font-mono">version.json</code> ឬ raw <code class="font-mono">index.html</code>)</label>
+            <div class="flex gap-2">
+              <input id="updateUrlInput" type="url" autocomplete="off" spellcheck="false"
+                placeholder="https://raw.githubusercontent.com/neasrey453-rgb/khmer-ai-voice-studio/main/version.json"
+                class="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs font-mono outline-none focus:border-[var(--primary)]" />
+              <button id="btnSaveUpdateUrl" type="button"
+                class="shrink-0 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+                រក្សាទុក
+              </button>
+            </div>
+            <div id="otaStatusText" class="text-xs text-[var(--muted-foreground)] font-mono break-all"></div>
+          </div>
+        </details>
       </div>
 
-      <!-- Export & Demo Tools -->
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
-        <div>
-          <h2 class="text-sm font-semibold km-text">ទាញយក & ប្រើក្រៅកម្មវិធី</h2>
-          <p class="text-xs text-[var(--muted-foreground)] km-text">ឯកសារ `.html` ដែលទាញយកមានកូដ Theme ផ្ទាល់ខ្លួន ដំណើរការបានស្អាតទាំងលើ Chrome Desktop, Android និង iOS។</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button id="btnExportHtml" type="button"
-            class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
-            ទាញយកឯកសារ .html
-          </button>
-          <button id="btnCopyHtml" type="button"
-            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
-            ចម្លងកូដ HTML
-          </button>
-          <button id="btnTestPlayer" type="button"
-            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
-            សាកល្បង Player (Demo)
-          </button>
-        </div>
-      </div>
+      <!-- 4. Pro Export & Developer Tools (Collapsible) -->
+      <details class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm">
+        <summary class="text-sm font-semibold cursor-pointer select-none km-text">🛠️ ឧបករណ៍បន្ថែម &amp; អ្នកអភិវឌ្ឍន៍ (Export / API)</summary>
+        <div class="mt-3 pt-3 border-t border-[var(--card-border)] space-y-3">
+          <div class="space-y-2">
+            <div class="text-xs font-semibold km-text">ទាញយក &amp; សាកល្បងក្រៅកម្មវិធី</div>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnExportHtml" type="button"
+                class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+                ទាញយក .html
+              </button>
+              <button id="btnCopyHtml" type="button"
+                class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+                ចម្លងកូដ HTML
+              </button>
+              <button id="btnTestPlayer" type="button"
+                class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium cursor-pointer whitespace-nowrap km-text">
+                សាកល្បង Player
+              </button>
+            </div>
+          </div>
 
-      <!-- Live API Payload Preview -->
-      <details class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
-        <summary class="text-xs font-semibold cursor-pointer select-none km-text">មើលគំរូ JSON Request (v1beta API Payload)</summary>
-        <div class="mt-3 space-y-2">
-          <pre id="payloadPreview" class="p-3 rounded-xl bg-[var(--background)] border border-[var(--card-border)] text-xs font-mono text-[var(--code-foreground)] overflow-x-auto leading-relaxed"></pre>
-          <div class="flex flex-wrap gap-2">
-            <button id="btnCopyJson" type="button"
-              class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer km-text">
-              ចម្លង JSON
-            </button>
-            <button id="btnCopyCurl" type="button"
-              class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer km-text">
-              ចម្លង cURL
-            </button>
+          <div class="pt-3 border-t border-[var(--card-border)] space-y-2">
+            <div class="text-xs font-semibold km-text">គំរូ JSON Request (v1beta API Payload)</div>
+            <pre id="payloadPreview" class="p-3 rounded-xl bg-[var(--background)] border border-[var(--card-border)] text-xs font-mono text-[var(--code-foreground)] overflow-x-auto leading-relaxed"></pre>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnCopyJson" type="button"
+                class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer km-text">
+                ចម្លង JSON
+              </button>
+              <button id="btnCopyCurl" type="button"
+                class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer km-text">
+                ចម្លង cURL
+              </button>
+            </div>
           </div>
         </div>
       </details>
@@ -1415,7 +1458,10 @@
           const sec = $('tab-' + t);
           if (sec) sec.classList.toggle('hidden', t !== tab);
         });
-        if (tab === 'settings') updatePayloadPreview();
+        if (tab === 'settings') {
+          updatePayloadPreview();
+          updateProSettingsSummary();
+        }
         if (tab === 'studio' || tab === 'dialogue' || tab === 'srt' || tab === 'voices') requestAnimationFrame(drawWaveform);
       }
 
@@ -1426,6 +1472,29 @@
       els.btnPickVoice.addEventListener('click', () => switchTab('voices'));
 
       // ---------- Renderers ----------
+      function updateProSettingsSummary() {
+        const hasKey = state.apiKey.trim().length > 8;
+        const kEl = $('proStatKey');
+        const mEl = $('proStatModel');
+        const vEl = $('proStatVoice');
+        const hEl = $('proStatHistory');
+        if (kEl) {
+          kEl.textContent = hasKey ? 'បានភ្ជាប់ ✓' : 'មិនទាន់កំណត់';
+          kEl.style.color = hasKey ? 'var(--success)' : 'var(--warning)';
+        }
+        if (mEl) {
+          const cur = getModelInfo(state.selectedModel);
+          mEl.textContent = cur.label ? cur.label.split('(')[0].trim() : state.selectedModel;
+        }
+        if (vEl) {
+          const v = getVoiceInfo(state.selectedVoice);
+          vEl.textContent = v.name || state.selectedVoice;
+        }
+        if (hEl) {
+          hEl.textContent = `${state.history.length} ឯកសារ`;
+        }
+      }
+
       function renderKeyStatus() {
         const hasKey = state.apiKey.trim().length > 8;
         els.keyStatusDot.style.background = hasKey ? 'var(--success)' : 'var(--warning)';
@@ -1433,6 +1502,7 @@
         els.settingsKeyBadge.style.color = hasKey ? 'var(--success)' : 'var(--warning)';
         els.settingsKeyBadge.style.borderColor = hasKey ? 'var(--success)' : 'var(--border)';
         els.apiKeyInput.value = state.apiKey;
+        updateProSettingsSummary();
       }
 
       function renderModels() {
