@@ -231,6 +231,10 @@
           <span>🇰🇭 បញ្ជាក់តុងជនជាតិខ្មែរដើម (ភ្នំពេញ · ច្បាស់ធម្មជាតិ)</span>
           <input id="studioNativeKhmerToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 rounded shrink-0" />
         </label>
+        <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--card-border)] bg-[var(--background)] text-xs cursor-pointer select-none km-text">
+          <span>✨ ដាក់ដង្ហើម &amp; ផ្អាកស្វ័យប្រវត្តិ (Auto Pause)</span>
+          <input id="studioAutoPauseToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 rounded shrink-0" />
+        </label>
         <div class="flex flex-wrap gap-1.5" id="styleChips"></div>
         <input id="styleInput" type="text"
           value="native Cambodian Phnom Penh speaker, authentic Khmer accent, natural Khmer tone and rhythm, crisp pronunciation, warm conversational delivery"
@@ -1602,6 +1606,15 @@
             updatePayloadPreview();
           });
         }
+        const autoPauseToggle = $('studioAutoPauseToggle');
+        if (autoPauseToggle) {
+          const savedPause = storage.get('km_tts_auto_pause', '1');
+          autoPauseToggle.checked = savedPause !== '0';
+          autoPauseToggle.addEventListener('change', () => {
+            storage.set('km_tts_auto_pause', autoPauseToggle.checked ? '1' : '0');
+            updatePayloadPreview();
+          });
+        }
         const savedStudioStyle = storage.get('km_tts_studio_style', '');
         if (savedStudioStyle) els.styleInput.value = savedStudioStyle;
 
@@ -1902,9 +1915,38 @@
         return `native Cambodian Phnom Penh speaker, authentic Khmer accent and pronunciation, ${s}`;
       }
 
+      function addNaturalKhmerPauses(rawText) {
+        let s = String(rawText || '').trim();
+        if (!s) return s;
+        const autoOn = !$('studioAutoPauseToggle') || $('studioAutoPauseToggle').checked;
+        if (!autoOn) return s;
+
+        // 1. Paragraph breaks -> <long pause>, line breaks -> <short pause> (only when not already tagged)
+        s = s.replace(/\r?\n\s*\r?\n+/g, ' <long pause> ');
+        s = s.replace(/\r?\n+/g, ' <short pause> ');
+
+        // 2. Sentence endings (។, …, ..., ?, !) followed by more text -> <short pause>
+        s = s.replace(/([។?!…]|\.{3})(?!\s*<(?:short|long)\s+pause>)\s*(?=[^\s<])/g, '$1 <short pause> ');
+
+        // 3. Dramatic Khmer transition cues -> subtle <short pause> before cue if not already preceded by a pause
+        const cues = 'ស្រាប់តែ|ភ្លាមនោះ|ប៉ុន្តែ|ទោះជាយ៉ាងណា|តាមពិតទៅ|ទីបំផុត|បន្ទាប់មក';
+        const cueRe = new RegExp(`(^|[^>]\\s+)(${cues})`, 'g');
+        s = s.replace(cueRe, (m, pre, word, offset) => {
+          const prefix = s.slice(Math.max(0, offset - 35), offset);
+          if (/<(?:short|long)\s+pause>\s*$/i.test(prefix) || offset < 12) return m;
+          return `${pre}<short pause> ${word}`;
+        });
+
+        // 4. Clean up duplicate/adjacent pause tags or trailing pause at very end
+        s = s.replace(/(?:<(?:short|long)\s+pause>\s*){2,}/gi, (m) => /long/i.test(m) ? '<long pause> ' : '<short pause> ');
+        s = s.replace(/\s*<(?:short|long)\s+pause>\s*$/i, '').replace(/\s{2,}/g, ' ').trim();
+        return s;
+      }
+
       function buildSinglePayload() {
         const modelInfo = getModelInfo(state.selectedModel);
-        const text = els.scriptInput.value.trim();
+        const rawText = els.scriptInput.value.trim();
+        const text = modelInfo.api === 'interactions' ? addNaturalKhmerPauses(rawText) : rawText;
         const style = getEffectiveStudioStyle(els.styleInput.value.trim());
         if (modelInfo.api === 'interactions') {
           const annotation = { type: 'speech_metadata' };
