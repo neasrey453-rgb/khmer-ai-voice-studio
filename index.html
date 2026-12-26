@@ -222,14 +222,19 @@
       </div>
 
       <!-- Delivery Style Metadata -->
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 space-y-2.5 shadow-sm">
         <div class="flex items-center justify-between gap-2">
-          <label for="styleInput" class="text-xs font-semibold km-text">ស្ទីល & អារម្មណ៍សម្លេង (Speech Style)</label>
-          <span class="text-xs text-[var(--muted-foreground)] font-mono shrink-0">speech_metadata.style</span>
+          <label for="styleInput" class="text-xs font-semibold km-text">🎭 ស្ទីល &amp; អារម្មណ៍សម្លេង (តុងខ្មែរដើម)</label>
+          <span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold shrink-0">Khmer 99%</span>
         </div>
+        <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--card-border)] bg-[var(--background)] text-xs cursor-pointer select-none km-text">
+          <span>🇰🇭 បញ្ជាក់តុងជនជាតិខ្មែរដើម (ភ្នំពេញ · ច្បាស់ធម្មជាតិ)</span>
+          <input id="studioNativeKhmerToggle" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 rounded shrink-0" />
+        </label>
         <div class="flex flex-wrap gap-1.5" id="styleChips"></div>
         <input id="styleInput" type="text"
-          placeholder="ឬសរសេរស្ទីលផ្ទាល់ខ្លួន (ឧ. warm and friendly, Cambodian news anchor)..."
+          value="native Cambodian Phnom Penh speaker, authentic Khmer accent, natural Khmer tone and rhythm, crisp pronunciation, warm conversational delivery"
+          placeholder="ឬសរសេរស្ទីលផ្ទាល់ខ្លួន (ឧ. កក់ក្តៅ, រន្ធត់, ព័ត៌មាន)..."
           class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]" />
       </div>
 
@@ -1002,13 +1007,16 @@
       const TAGS_LEGACY = ['[pause=0.5]', '[laughs]', '[sighs]', '[whispers]', '[excited]', '[slowly]'];
 
       const STYLE_PRESETS = [
-        { label: 'រួសរាយ & កក់ក្តៅ', value: 'warm, friendly, and natural' },
-        { label: 'អ្នកអានព័ត៌មាន', value: 'clear, authoritative Cambodian news anchor' },
-        { label: 'និទានរឿង', value: 'calm, expressive storyteller with gentle pacing' },
-        { label: 'ផ្សព្វផ្សាយ', value: 'upbeat, energetic commercial voiceover' },
-        { label: 'ខ្សឹប', value: 'whispered softly and mysteriously' },
-        { label: 'ផតខាស់', value: 'relaxed, conversational podcast host' },
-        { label: 'គ្រូបង្រៀន', value: 'patient, clear educational narrator' }
+        { label: '🇰🇭 តុងខ្មែរដើម (ធម្មជាតិ)', value: 'native Cambodian Phnom Penh speaker, authentic Khmer accent, natural Khmer tone and rhythm, crisp pronunciation, warm conversational delivery' },
+        { label: '🇰🇭 រួសរាយ & កក់ក្តៅ', value: 'native Cambodian Phnom Penh speaker, warm, friendly, natural Khmer intonation, clear pronunciation' },
+        { label: '🇰🇭 អ្នកអានព័ត៌មាន', value: 'authoritative native Cambodian news anchor from Phnom Penh, crisp Khmer diction, steady broadcast cadence, clean endings' },
+        { label: '🇰🇭 និទានរឿង / សង្ខេប', value: 'expressive native Cambodian storyteller, authentic Khmer rhythm, engaging tone, clear articulation, gentle pacing' },
+        { label: '🇰🇭 រន្ធត់ / ភ័យ', value: 'tense, suspenseful native Cambodian narrator, authentic Khmer intonation, crisp articulation, dramatic pacing' },
+        { label: '🇰🇭 កម្សត់ / មនោសញ្ចេតនា', value: 'emotional, soft, heartfelt native Cambodian speaker, authentic Khmer tone, gentle pacing, clear pronunciation' },
+        { label: '🇰🇭 ផ្សព្វផ្សាយ / លក់ដូរ', value: 'upbeat, energetic native Cambodian commercial voiceover, authentic Phnom Penh accent, crisp and persuasive' },
+        { label: '🇰🇭 ផតខាស់', value: 'relaxed, natural conversational Cambodian podcast host, authentic Phnom Penh Khmer rhythm' },
+        { label: '🇰🇭 គ្រូបង្រៀន', value: 'patient, clear native Cambodian teacher, articulate Khmer pronunciation, steady educational pace' },
+        { label: 'ខ្សឹប', value: 'whispered softly and mysteriously in natural native Khmer' }
       ];
 
       const DEFAULT_TURNS = [
@@ -1584,13 +1592,27 @@
       }
 
       function renderStylePresets() {
+        const nativeToggle = $('studioNativeKhmerToggle');
+        if (nativeToggle) {
+          const savedNative = storage.get('km_tts_native_khmer', '1');
+          nativeToggle.checked = savedNative !== '0';
+          nativeToggle.addEventListener('change', () => {
+            storage.set('km_tts_native_khmer', nativeToggle.checked ? '1' : '0');
+            updatePayloadPreview();
+          });
+        }
+        const savedStudioStyle = storage.get('km_tts_studio_style', '');
+        if (savedStudioStyle) els.styleInput.value = savedStudioStyle;
+
+        const curVal = els.styleInput.value.trim();
         els.styleChips.innerHTML = STYLE_PRESETS.map(p =>
           `<button type="button" data-style="${escapeHtml(p.value)}"
-            class="style-chip px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">${escapeHtml(p.label)}</button>`
+            class="style-chip ${p.value === curVal ? 'chip-active' : ''} px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap km-text">${escapeHtml(p.label)}</button>`
         ).join('');
         els.styleChips.querySelectorAll('.style-chip').forEach(btn => {
           btn.addEventListener('click', () => {
             els.styleInput.value = btn.dataset.style;
+            storage.set('km_tts_studio_style', els.styleInput.value);
             els.styleChips.querySelectorAll('.style-chip').forEach(c => c.classList.remove('chip-active'));
             btn.classList.add('chip-active');
             updatePayloadPreview();
@@ -1868,10 +1890,21 @@
       }
 
       // ---------- Payload Builders ----------
+      function getEffectiveStudioStyle(raw) {
+        const s = String(raw || '').trim();
+        const nativeOn = !$('studioNativeKhmerToggle') || $('studioNativeKhmerToggle').checked;
+        if (!nativeOn) return s;
+        if (!s) {
+          return 'native Cambodian Phnom Penh speaker, authentic Khmer accent, natural Khmer tone and rhythm, crisp pronunciation';
+        }
+        if (/khmer|cambodian|phnom penh/i.test(s)) return s;
+        return `native Cambodian Phnom Penh speaker, authentic Khmer accent and pronunciation, ${s}`;
+      }
+
       function buildSinglePayload() {
         const modelInfo = getModelInfo(state.selectedModel);
         const text = els.scriptInput.value.trim();
-        const style = els.styleInput.value.trim();
+        const style = getEffectiveStudioStyle(els.styleInput.value.trim());
         if (modelInfo.api === 'interactions') {
           const annotation = { type: 'speech_metadata' };
           if (style) annotation.style = style;
@@ -2190,6 +2223,7 @@
         updatePayloadPreview();
       });
       els.styleInput.addEventListener('input', () => {
+        storage.set('km_tts_studio_style', els.styleInput.value.trim());
         els.styleChips.querySelectorAll('.style-chip').forEach(c => c.classList.remove('chip-active'));
         updatePayloadPreview();
       });
