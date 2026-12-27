@@ -178,14 +178,20 @@
             <label class="block text-xs font-medium text-[var(--muted-foreground)] km-text">
               សម្លេងដែលបានជ្រើសរើស
             </label>
-            <button id="btnPickVoice" type="button"
-              class="w-full flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2.5 text-xs text-left hover:border-[var(--primary)] cursor-pointer transition">
-              <div class="min-w-0 flex items-center gap-2">
-                <span id="selectedVoiceBadge" class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold">ស្រី</span>
-                <span id="selectedVoiceLabel" class="font-semibold truncate">Kore · ម៉ឺងម៉ាត់</span>
-              </div>
-              <span class="text-[var(--muted-foreground)] shrink-0 whitespace-nowrap">ប្តូរ ▾</span>
-            </button>
+            <div class="flex items-center gap-1.5">
+              <button id="btnPickVoice" type="button"
+                class="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2.5 text-xs text-left hover:border-[var(--primary)] cursor-pointer transition">
+                <div class="min-w-0 flex items-center gap-2">
+                  <span id="selectedVoiceBadge" class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold">ស្រី</span>
+                  <span id="selectedVoiceLabel" class="font-semibold truncate">Kore · ម៉ឺងម៉ាត់</span>
+                </div>
+                <span class="text-[var(--muted-foreground)] shrink-0 whitespace-nowrap">ប្តូរ ▾</span>
+              </button>
+              <button id="btnPreviewSelectedVoice" type="button" title="ស្តាប់គំរូសម្លេងនេះ"
+                class="shrink-0 px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer whitespace-nowrap transition km-text">
+                ▶ ស្តាប់
+              </button>
+            </div>
           </div>
         </div>
         <div id="modelWarning" class="hidden text-xs text-[var(--warning)] km-text"></div>
@@ -1734,6 +1740,76 @@
         });
       }
 
+      const voicePreviewCache = new Map();
+
+      async function previewVoiceSample(voiceId, btnEl, targetSlot = 'voices') {
+        const safeVoice = resolveSafeVoice(voiceId);
+        if (!state.apiKey.trim()) {
+          switchTab('settings');
+          return showStatus('សូមបញ្ចូល Google AI Studio API Key ជាមុនសិន ដើម្បីស្តាប់សម្លេងគំរូ។', 'warning');
+        }
+        const primaryModel = 'gemini-3.8-flash-tts';
+        const fallbackModel = 'gemini-3.8-flash-lite-tts';
+        const cacheKey = `${primaryModel}|${safeVoice}`;
+        const vInfo = getVoiceInfo(safeVoice);
+
+        if (voicePreviewCache.has(cacheKey)) {
+          const cachedWav = voicePreviewCache.get(cacheKey);
+          await presentAudio(cachedWav, `គំរូសម្លេង៖ ${vInfo.name}`, `${primaryModel} · ${genderLabel(vInfo.gender)} · Cache`, `preview-${safeVoice}.wav`, targetSlot);
+          els.audioPlayer.play().catch(() => {});
+          showStatus(`កំពុងចាក់គំរូសម្លេង ${vInfo.name} (${genderLabel(vInfo.gender)})`, 'success');
+          return;
+        }
+
+        const oldLabel = btnEl ? btnEl.textContent : '';
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.textContent = '⏳...';
+        }
+        showStatus(`កំពុងបង្កើតគំរូសម្លេង ${vInfo.name} (${primaryModel})...`, 'info');
+        try {
+          const sampleText = 'សួស្តី! នេះគឺជាសម្លេងគំរូភាសាខ្មែរដ៏ច្បាស់ និងធម្មជាតិ។';
+          const sampleStyle = 'native Cambodian Phnom Penh speaker, authentic Khmer accent, warm, natural and clear pronunciation';
+          let usedModel = primaryModel;
+          let wav;
+          try {
+            wav = await callSingleTtsSilent(sampleText, safeVoice, sampleStyle, primaryModel);
+          } catch (err) {
+            if (err && err.isDailyQuota) {
+              usedModel = fallbackModel;
+              wav = await callSingleTtsSilent(sampleText, safeVoice, sampleStyle, fallbackModel);
+            } else {
+              throw err;
+            }
+          }
+          voicePreviewCache.set(cacheKey, wav);
+          await presentAudio(wav, `គំរូសម្លេង៖ ${vInfo.name}`, `${usedModel} · ${genderLabel(vInfo.gender)}`, `preview-${safeVoice}.wav`, targetSlot);
+          els.audioPlayer.play().catch(() => {});
+          showStatus(`ស្តាប់គំរូសម្លេង ${vInfo.name} (${usedModel}) រួចរាល់!`, 'success');
+        } catch (err) {
+          if (err && /failed to fetch/i.test(err.message)) {
+            els.sandboxNotice.classList.remove('hidden');
+            showStatus('Failed to fetch — ផ្ទាំង Preview នេះបិទការតភ្ជាប់ API ទៅក្រៅ។', 'error');
+          } else if (err && err.isDailyQuota) {
+            showStatus('អស់ Quota ប្រចាំថ្ងៃសម្រាប់គំរូសម្លេងហើយ (Free Tier 10/ថ្ងៃ)។', 'error');
+          } else {
+            showStatus(`មិនអាចចាក់គំរូសម្លេង ${vInfo.name} បានទេ៖ ${err.message}`, 'error');
+          }
+        } finally {
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = oldLabel || '▶ ស្តាប់';
+          }
+        }
+      }
+
+      const btnPreviewSel = $('btnPreviewSelectedVoice');
+      if (btnPreviewSel) {
+        btnPreviewSel.addEventListener('click', () => {
+          previewVoiceSample(state.selectedVoice, btnPreviewSel, 'studio');
+        });
+      }
+
       function renderVoiceLibrary() {
         els.extVoiceCount.textContent = String(state.extendedVoices.length);
         const savedCountEl = $('savedVoiceCount');
@@ -1763,10 +1839,16 @@
                   </div>
                   <div class="text-xs text-[var(--muted-foreground)] km-text">${escapeHtml(v.tone)} · ${escapeHtml(v.km)}</div>
                 </div>
-                <button type="button" data-select-voice="${escapeHtml(v.id)}"
-                  class="shrink-0 px-2.5 py-1 rounded-lg ${sel ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]'} text-xs font-semibold cursor-pointer km-text">
-                  ${sel ? 'បានជ្រើស' : 'ជ្រើស'}
-                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-preview-voice="${escapeHtml(v.id)}"
+                    class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+                    ▶ ស្តាប់
+                  </button>
+                  <button type="button" data-select-voice="${escapeHtml(v.id)}"
+                    class="px-2.5 py-1 rounded-lg ${sel ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]'} text-xs font-semibold cursor-pointer whitespace-nowrap km-text">
+                    ${sel ? 'បានជ្រើស' : 'ជ្រើស'}
+                  </button>
+                </div>
               </div>
               <div class="flex items-center justify-between gap-2 pt-1 border-t border-[var(--card-border)]">
                 <span class="text-xs text-[var(--muted-foreground)] truncate km-text">${escapeHtml(v.rec || '')}</span>
@@ -1778,6 +1860,11 @@
             </div>`;
         }).join('');
 
+        els.voiceGrid.querySelectorAll('[data-preview-voice]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            previewVoiceSample(btn.dataset.previewVoice, btn, 'voices');
+          });
+        });
         els.voiceGrid.querySelectorAll('[data-select-voice]').forEach(btn => {
           btn.addEventListener('click', () => {
             state.selectedVoice = btn.dataset.selectVoice;
