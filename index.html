@@ -279,6 +279,13 @@
             <button type="button" data-speed="1.25" class="speed-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer">1.25x</button>
             <button type="button" data-speed="1.5" class="speed-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer">1.5x</button>
           </div>
+          <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold km-text">🎛️ ប្ដូរ Style សម្លេង ១០ ម៉ូដ (ស្ដាប់ភ្លាម)</span>
+              <span id="playerStyleBadge" class="text-[11px] text-[var(--primary)] font-semibold shrink-0 km-text">ធម្មតា</span>
+            </div>
+            <div id="playerVoiceStyleChips" class="flex flex-wrap gap-1.5"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -1460,6 +1467,9 @@
 
         els.playerTitle.textContent = title;
         els.audioPlayer.src = url;
+        if (typeof applyPlayerVoiceEffect === 'function') {
+          applyPlayerVoiceEffect(activePlayerStyle, false);
+        }
         els.btnDownload.href = url;
         els.btnDownload.download = filename || `khmer-ai-${Date.now()}.wav`;
 
@@ -2379,12 +2389,138 @@
         });
       });
 
+      const PLAYER_VOICE_STYLES = [
+        { id: 'normal', label: 'ធម្មតា (ដើម)', low: 0, mid: 0, high: 0, echo: 0, rate: 1.0, preservePitch: true, comp: false },
+        { id: 'sweet', label: '🍯 រាងផ្អែម', low: 3.5, mid: 1.5, high: -2.0, echo: 0.04, rate: 0.97, preservePitch: true, comp: true },
+        { id: 'crisp', label: '✨ ស្រួយ / ភ្លឺ', low: -2.0, mid: 4.5, high: 6.0, echo: 0, rate: 1.03, preservePitch: true, comp: true },
+        { id: 'fierce', label: '🔥 កាច / ម៉ឺងម៉ាត់', low: 5.5, mid: 5.0, high: 2.5, echo: 0, rate: 1.05, preservePitch: true, comp: true },
+        { id: 'polite', label: '🌸 សុភាព / ស្រទន់', low: 2.5, mid: -1.0, high: -3.5, echo: 0.03, rate: 0.94, preservePitch: true, comp: false },
+        { id: 'studio', label: '🎙️ ស្ទូឌីយោ Pro', low: 3.0, mid: 2.5, high: 4.0, echo: 0.02, rate: 1.0, preservePitch: true, comp: true },
+        { id: 'deep', label: '🦁 ធ្ងន់ / អំណាច', low: 6.0, mid: 1.5, high: -1.5, echo: 0.04, rate: 0.90, preservePitch: false, comp: true },
+        { id: 'bright', label: '⚡ ស្វាហាប់ / ក្មេង', low: -2.5, mid: 3.0, high: 4.5, echo: 0, rate: 1.09, preservePitch: false, comp: true },
+        { id: 'radio', label: '📻 វិទ្យុ / ទូរសព្ទ', low: -14.0, mid: 7.5, high: -10.0, echo: 0.05, rate: 1.0, preservePitch: true, comp: true },
+        { id: 'suspense', label: '👻 រន្ធត់ / អេកូ', low: 4.5, mid: -2.0, high: -3.0, echo: 0.24, rate: 0.92, preservePitch: true, comp: true }
+      ];
+
+      let playerBaseSpeed = 1;
+      let activePlayerStyle = PLAYER_VOICE_STYLES[0];
+      let fxAudioCtx = null;
+      let fxNodes = null;
+
+      function ensurePlayerFxGraph() {
+        if (fxNodes) return fxNodes;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          fxAudioCtx = new Ctx();
+          const src = fxAudioCtx.createMediaElementSource(els.audioPlayer);
+          const low = fxAudioCtx.createBiquadFilter();
+          low.type = 'lowshelf';
+          low.frequency.value = 180;
+
+          const mid = fxAudioCtx.createBiquadFilter();
+          mid.type = 'peaking';
+          mid.frequency.value = 2200;
+          mid.Q.value = 1.1;
+
+          const high = fxAudioCtx.createBiquadFilter();
+          high.type = 'highshelf';
+          high.frequency.value = 5500;
+
+          const comp = fxAudioCtx.createDynamicsCompressor();
+          comp.threshold.value = -20;
+          comp.knee.value = 20;
+          comp.ratio.value = 4;
+          comp.attack.value = 0.005;
+          comp.release.value = 0.15;
+
+          const dryGain = fxAudioCtx.createGain();
+          dryGain.gain.value = 1;
+          const delay = fxAudioCtx.createDelay(1.0);
+          delay.delayTime.value = 0.19;
+          const echoGain = fxAudioCtx.createGain();
+          echoGain.gain.value = 0;
+
+          src.connect(low);
+          low.connect(mid);
+          mid.connect(high);
+          high.connect(comp);
+          comp.connect(dryGain);
+          dryGain.connect(fxAudioCtx.destination);
+          comp.connect(delay);
+          delay.connect(echoGain);
+          echoGain.connect(fxAudioCtx.destination);
+
+          fxNodes = { low, mid, high, comp, echoGain };
+          return fxNodes;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function applyPlayerVoiceEffect(styleObj, shouldPlay) {
+        activePlayerStyle = styleObj || PLAYER_VOICE_STYLES[0];
+        const fx = ensurePlayerFxGraph();
+        if (fxAudioCtx && fxAudioCtx.state === 'suspended') {
+          fxAudioCtx.resume().catch(() => {});
+        }
+        if (fx) {
+          const now = fxAudioCtx.currentTime;
+          fx.low.gain.setTargetAtTime(activePlayerStyle.low, now, 0.03);
+          fx.mid.gain.setTargetAtTime(activePlayerStyle.mid, now, 0.03);
+          fx.high.gain.setTargetAtTime(activePlayerStyle.high, now, 0.03);
+          fx.echoGain.gain.setTargetAtTime(activePlayerStyle.echo, now, 0.03);
+          fx.comp.ratio.setTargetAtTime(activePlayerStyle.comp ? 5 : 1.2, now, 0.03);
+        }
+        const preserve = activePlayerStyle.preservePitch !== false;
+        if ('preservesPitch' in els.audioPlayer) els.audioPlayer.preservesPitch = preserve;
+        if ('webkitPreservesPitch' in els.audioPlayer) els.audioPlayer.webkitPreservesPitch = preserve;
+        if ('mozPreservesPitch' in els.audioPlayer) els.audioPlayer.mozPreservesPitch = preserve;
+        els.audioPlayer.playbackRate = Math.max(0.5, Math.min(2.0, playerBaseSpeed * (activePlayerStyle.rate || 1)));
+
+        const badge = $('playerStyleBadge');
+        if (badge) badge.textContent = activePlayerStyle.label;
+        const wrap = $('playerVoiceStyleChips');
+        if (wrap) {
+          wrap.querySelectorAll('.player-style-btn').forEach(b => {
+            b.classList.toggle('chip-active', b.dataset.pstyle === activePlayerStyle.id);
+          });
+        }
+        if (shouldPlay && els.audioPlayer.src) {
+          if (els.audioPlayer.ended || els.audioPlayer.paused) {
+            els.audioPlayer.currentTime = 0;
+            els.audioPlayer.play().catch(() => {});
+          }
+        }
+      }
+
+      els.audioPlayer.addEventListener('play', () => {
+        ensurePlayerFxGraph();
+        if (fxAudioCtx && fxAudioCtx.state === 'suspended') {
+          fxAudioCtx.resume().catch(() => {});
+        }
+      });
+
+      const pStyleWrap = $('playerVoiceStyleChips');
+      if (pStyleWrap) {
+        pStyleWrap.innerHTML = PLAYER_VOICE_STYLES.map(st =>
+          `<button type="button" data-pstyle="${st.id}"
+            class="player-style-btn ${st.id === 'normal' ? 'chip-active' : ''} px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs cursor-pointer whitespace-nowrap transition km-text">${escapeHtml(st.label)}</button>`
+        ).join('');
+        pStyleWrap.querySelectorAll('.player-style-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const st = PLAYER_VOICE_STYLES.find(x => x.id === btn.dataset.pstyle) || PLAYER_VOICE_STYLES[0];
+            applyPlayerVoiceEffect(st, true);
+          });
+        });
+      }
+
       document.querySelectorAll('.speed-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          const sp = parseFloat(btn.dataset.speed) || 1;
-          els.audioPlayer.playbackRate = sp;
+          playerBaseSpeed = parseFloat(btn.dataset.speed) || 1;
           document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('chip-active'));
           btn.classList.add('chip-active');
+          applyPlayerVoiceEffect(activePlayerStyle, false);
         });
       });
 
