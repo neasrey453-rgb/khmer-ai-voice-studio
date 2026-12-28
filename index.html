@@ -265,10 +265,10 @@
               <div class="text-sm font-semibold truncate km-text" id="playerTitle">សម្លេងដែលបានបង្កើត</div>
               <div class="text-xs text-[var(--muted-foreground)]" id="playerMeta"></div>
             </div>
-            <a id="btnDownload" download="khmer-ai-voice.wav"
-              class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold no-underline km-text">
+            <button id="btnDownload" type="button"
+              class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer active:scale-95 transition km-text">
               ទាញយក WAV
-            </a>
+            </button>
           </div>
           <canvas id="waveCanvas" height="56" class="w-full rounded-xl bg-[var(--background)] border border-[var(--card-border)]"></canvas>
           <audio id="audioPlayer" controls></audio>
@@ -1470,8 +1470,6 @@
         if (typeof applyPlayerVoiceEffect === 'function') {
           applyPlayerVoiceEffect(activePlayerStyle, false);
         }
-        els.btnDownload.href = window.AndroidBridge ? '#' : url;
-        els.btnDownload.download = filename || `khmer-ai-${Date.now()}.wav`;
 
         const { peaks, duration } = await computePeaks(wavBytes);
         state.waveformPeaks = peaks;
@@ -2927,8 +2925,9 @@
         const st = activePlayerStyle || PLAYER_VOICE_STYLES[0];
         const totalRate = Math.max(0.5, Math.min(2.0, (playerBaseSpeed || 1) * (st.rate || 1)));
         const hasFx = st.id !== 'normal' || Math.abs(totalRate - 1) >= 0.01;
-        const baseName = lastWavFilename || `khmer-ai-${Date.now()}.wav`;
-        const outName = hasFx ? baseName.replace(/\.wav$/i, '') + `-${st.id}.wav` : baseName;
+        const baseName = (lastWavFilename || `khmer-ai-${Date.now()}.wav`).replace(/\.wav$/i, '');
+        const uniq = Date.now().toString().slice(-5);
+        const outName = hasFx ? `${baseName}-${st.id}-${uniq}.wav` : `${baseName}-${uniq}.wav`;
 
         try {
           if (!hasFx) {
