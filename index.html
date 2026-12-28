@@ -2867,7 +2867,8 @@
             }
             samples = resampled;
           } else if (typeof wsolaTimeStretch === 'function') {
-            samples = wsolaTimeStretch(samples, sr, totalRate);
+            const targetLen = Math.max(1, Math.round(samples.length / totalRate));
+            samples = wsolaTimeStretch(samples, targetLen, sr);
           }
         }
 
