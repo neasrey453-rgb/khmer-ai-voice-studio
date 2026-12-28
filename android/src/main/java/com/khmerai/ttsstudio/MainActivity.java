@@ -757,5 +757,93 @@ public class MainActivity extends Activity {
                 }
             }).start();
         }
+
+        private final java.util.concurrent.ConcurrentHashMap<String, File> pendingSaveFiles = new java.util.concurrent.ConcurrentHashMap<>();
+        private final java.util.concurrent.ConcurrentHashMap<String, String[]> pendingSaveMeta = new java.util.concurrent.ConcurrentHashMap<>();
+
+        @JavascriptInterface
+        public String beginSaveFile(String filename, String mimeType) {
+            try {
+                String safeName = (filename == null || filename.trim().isEmpty())
+                        ? "khmer-ai-" + System.currentTimeMillis() + ".wav"
+                        : filename.replaceAll("[^a-zA-Z0-9._-]", "_");
+                String safeMime = (mimeType != null && !mimeType.trim().isEmpty()) ? mimeType : "application/octet-stream";
+                File dir = new File(getCacheDir(), "pending_saves");
+                if (!dir.exists()) dir.mkdirs();
+                String token = java.util.UUID.randomUUID().toString();
+                File tmp = new File(dir, token + ".tmp");
+                if (tmp.exists()) tmp.delete();
+                pendingSaveFiles.put(token, tmp);
+                pendingSaveMeta.put(token, new String[]{safeName, safeMime});
+                return token;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean appendSaveFileChunk(String token, String base64Chunk) {
+            File tmp = pendingSaveFiles.get(token);
+            if (tmp == null || base64Chunk == null) return false;
+            try {
+                byte[] chunk = Base64.decode(base64Chunk, Base64.DEFAULT);
+                try (FileOutputStream fos = new FileOutputStream(tmp, true)) {
+                    fos.write(chunk);
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void finishSaveFile(String token) {
+            File tmp = pendingSaveFiles.remove(token);
+            String[] meta = pendingSaveMeta.remove(token);
+            if (tmp == null || meta == null) return;
+            String safeName = meta[0];
+            String safeMime = meta[1];
+            new Thread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ContentValues cv = new ContentValues();
+                        cv.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                        cv.put(MediaStore.Downloads.MIME_TYPE, safeMime);
+                        cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                        ContentResolver cr = getContentResolver();
+                        Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                        if (uri == null) throw new IOException("Cannot create download entry");
+                        try (OutputStream os = cr.openOutputStream(uri);
+                             FileInputStream fis = new FileInputStream(tmp)) {
+                            if (os == null) throw new IOException("Cannot open output stream");
+                            byte[] buf = new byte[16384];
+                            int len;
+                            while ((len = fis.read(buf)) != -1) {
+                                os.write(buf, 0, len);
+                            }
+                        }
+                    } else {
+                        File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                        if (!downloads.exists()) downloads.mkdirs();
+                        File out = new File(downloads, safeName);
+                        try (FileOutputStream fos = new FileOutputStream(out);
+                             FileInputStream fis = new FileInputStream(tmp)) {
+                            byte[] buf = new byte[16384];
+                            int len;
+                            while ((len = fis.read(buf)) != -1) {
+                                fos.write(buf, 0, len);
+                            }
+                        }
+                    }
+                    mainHandler.post(() ->
+                            Toast.makeText(MainActivity.this, "បានរក្សាទុក៖ Downloads/" + safeName, Toast.LENGTH_LONG).show());
+                } catch (Exception e) {
+                    mainHandler.post(() ->
+                            Toast.makeText(MainActivity.this, "រក្សាទុកមិនបានទេ៖ " + e.getMessage(), Toast.LENGTH_LONG).show());
+                } finally {
+                    tmp.delete();
+                }
+            }).start();
+        }
     }
 }

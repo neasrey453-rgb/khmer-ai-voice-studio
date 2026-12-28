@@ -2432,11 +2432,11 @@
           high.frequency.value = 5500;
 
           const comp = fxAudioCtx.createDynamicsCompressor();
-          comp.threshold.value = -10;
-          comp.knee.value = 12;
-          comp.ratio.value = 3;
-          comp.attack.value = 0.005;
-          comp.release.value = 0.15;
+          comp.threshold.value = -6;
+          comp.knee.value = 10;
+          comp.ratio.value = 4;
+          comp.attack.value = 0.003;
+          comp.release.value = 0.12;
 
           const dryGain = fxAudioCtx.createGain();
           dryGain.gain.value = 1;
@@ -2471,14 +2471,14 @@
         if (fx) {
           const now = fxAudioCtx.currentTime;
           const isNormal = activePlayerStyle.id === 'normal';
-          const makeup = isNormal ? 1.0 : (activePlayerStyle.comp ? 1.55 : 1.25);
+          const makeup = isNormal ? 1.0 : (activePlayerStyle.comp ? 2.2 : 1.85);
           fx.low.gain.setTargetAtTime(activePlayerStyle.low, now, 0.03);
           fx.mid.gain.setTargetAtTime(activePlayerStyle.mid, now, 0.03);
           fx.high.gain.setTargetAtTime(activePlayerStyle.high, now, 0.03);
           fx.echoGain.gain.setTargetAtTime(activePlayerStyle.echo, now, 0.03);
           fx.dryGain.gain.setTargetAtTime(makeup, now, 0.03);
-          fx.comp.threshold.setTargetAtTime(isNormal ? 0 : -10, now, 0.03);
-          fx.comp.ratio.setTargetAtTime(isNormal ? 1 : (activePlayerStyle.comp ? 3 : 1.2), now, 0.03);
+          fx.comp.threshold.setTargetAtTime(isNormal ? 0 : -6, now, 0.03);
+          fx.comp.ratio.setTargetAtTime(isNormal ? 1 : (activePlayerStyle.comp ? 4 : 1.5), now, 0.03);
         }
         const preserve = activePlayerStyle.preservePitch !== false;
         if ('preservesPitch' in els.audioPlayer) els.audioPlayer.preservesPitch = preserve;
@@ -2881,7 +2881,7 @@
         const delaySamples = Math.round(0.19 * sr);
         const tailSamples = echoGain > 0.01 ? Math.round(0.35 * sr) : 0;
         const out = new Float32Array(samples.length + tailSamples);
-        const makeup = st.id === 'normal' ? 1.0 : (st.comp ? 1.45 : 1.2);
+        const makeup = st.id === 'normal' ? 1.0 : (st.comp ? 2.1 : 1.75);
         for (let i = 0; i < out.length; i++) {
           const dry = i < samples.length ? samples[i] : 0;
           const wet = (echoGain > 0.01 && i >= delaySamples && (i - delaySamples) < samples.length)
@@ -2889,19 +2889,18 @@
             : 0;
           let v = (dry * makeup) + wet;
           if (st.comp) {
-            // Soft-knee saturation/compression for punchy broadcast loudness
-            v = Math.tanh(v * 1.15) / Math.tanh(1.15);
+            v = Math.tanh(v * 1.25) / Math.tanh(1.25);
           }
           out[i] = v;
         }
 
-        // Peak normalize to 0.90
+        // Peak normalize to 0.96
         let peak = 0;
         for (let i = 0; i < out.length; i++) {
           const a = Math.abs(out[i]);
           if (a > peak) peak = a;
         }
-        const normScale = peak > 0.01 ? Math.min(1.6, 0.90 / peak) : 1.0;
+        const normScale = peak > 0.01 ? Math.min(2.6, 0.96 / peak) : 1.0;
         const pcmBytes = new Uint8Array(out.length * 2);
         const dv = new DataView(pcmBytes.buffer);
         for (let i = 0; i < out.length; i++) {
@@ -2914,6 +2913,17 @@
       }
 
       function triggerWavSave(bytes, outName) {
+        if (window.AndroidBridge && typeof window.AndroidBridge.beginSaveFile === 'function') {
+          const token = window.AndroidBridge.beginSaveFile(outName, 'audio/wav');
+          if (!token) throw new Error('Cannot start file save');
+          const chunkSize = 262144; // 256 KB raw (~349 KB base64, well under 1MB Binder limit)
+          for (let off = 0; off < bytes.length; off += chunkSize) {
+            const slice = bytes.subarray(off, Math.min(bytes.length, off + chunkSize));
+            window.AndroidBridge.appendSaveFileChunk(token, uint8ToBase64(slice));
+          }
+          window.AndroidBridge.finishSaveFile(token);
+          return;
+        }
         if (window.AndroidBridge && typeof window.AndroidBridge.saveBase64File === 'function') {
           const b64 = uint8ToBase64(bytes);
           window.AndroidBridge.saveBase64File(b64, outName, 'audio/wav');
@@ -2942,16 +2952,21 @@
         const uniq = Date.now().toString().slice(-5);
         const outName = hasFx ? `${baseName}-${st.id}-${uniq}.wav` : `${baseName}-${uniq}.wav`;
 
+        const oldBtnText = els.btnDownload.textContent;
+        els.btnDownload.textContent = '⏳...';
         try {
           const outBytes = hasFx ? processStyledWavSync(lastWavBytes, st, playerBaseSpeed) : lastWavBytes;
           triggerWavSave(outBytes, outName);
+          els.btnDownload.textContent = '✓ រួចរាល់!';
+          setTimeout(() => { els.btnDownload.textContent = oldBtnText; }, 2000);
           showStatus(
             hasFx
-              ? `បានទាញយក WAV ភ្ជាប់ Style «${st.label}» រួចរាល់!`
-              : 'បានទាញយក WAV រួចរាល់!',
+              ? `បានទាញយក WAV ភ្ជាប់ Style «${st.label}» (${outName}) រួចរាល់!`
+              : `បានទាញយក WAV (${outName}) រួចរាល់!`,
             'success'
           );
         } catch (err) {
+          els.btnDownload.textContent = oldBtnText;
           showStatus('មិនអាចរក្សាទុក WAV បានទេ៖ ' + err.message, 'error');
         }
       });
