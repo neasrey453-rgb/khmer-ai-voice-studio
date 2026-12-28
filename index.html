@@ -2434,9 +2434,9 @@
           high.frequency.value = 5500;
 
           const comp = fxAudioCtx.createDynamicsCompressor();
-          comp.threshold.value = -20;
-          comp.knee.value = 20;
-          comp.ratio.value = 4;
+          comp.threshold.value = -10;
+          comp.knee.value = 12;
+          comp.ratio.value = 3;
           comp.attack.value = 0.005;
           comp.release.value = 0.15;
 
@@ -2457,7 +2457,7 @@
           delay.connect(echoGain);
           echoGain.connect(fxAudioCtx.destination);
 
-          fxNodes = { low, mid, high, comp, echoGain };
+          fxNodes = { low, mid, high, comp, dryGain, echoGain };
           return fxNodes;
         } catch (_) {
           return null;
@@ -2472,11 +2472,15 @@
         }
         if (fx) {
           const now = fxAudioCtx.currentTime;
+          const isNormal = activePlayerStyle.id === 'normal';
+          const makeup = isNormal ? 1.0 : (activePlayerStyle.comp ? 1.55 : 1.25);
           fx.low.gain.setTargetAtTime(activePlayerStyle.low, now, 0.03);
           fx.mid.gain.setTargetAtTime(activePlayerStyle.mid, now, 0.03);
           fx.high.gain.setTargetAtTime(activePlayerStyle.high, now, 0.03);
           fx.echoGain.gain.setTargetAtTime(activePlayerStyle.echo, now, 0.03);
-          fx.comp.ratio.setTargetAtTime(activePlayerStyle.comp ? 5 : 1.2, now, 0.03);
+          fx.dryGain.gain.setTargetAtTime(makeup, now, 0.03);
+          fx.comp.threshold.setTargetAtTime(isNormal ? 0 : -10, now, 0.03);
+          fx.comp.ratio.setTargetAtTime(isNormal ? 1 : (activePlayerStyle.comp ? 3 : 1.2), now, 0.03);
         }
         const preserve = activePlayerStyle.preservePitch !== false;
         if ('preservesPitch' in els.audioPlayer) els.audioPlayer.preservesPitch = preserve;
@@ -2831,15 +2835,16 @@
         high.frequency.value = 5500;
         high.gain.value = st.high || 0;
 
+        const isNormal = st.id === 'normal';
         const comp = off.createDynamicsCompressor();
-        comp.threshold.value = -20;
-        comp.knee.value = 20;
-        comp.ratio.value = st.comp ? 5 : 1.2;
+        comp.threshold.value = isNormal ? 0 : -10;
+        comp.knee.value = 12;
+        comp.ratio.value = isNormal ? 1 : (st.comp ? 3 : 1.2);
         comp.attack.value = 0.005;
         comp.release.value = 0.15;
 
         const dryGain = off.createGain();
-        dryGain.gain.value = 1;
+        dryGain.gain.value = isNormal ? 1.0 : (st.comp ? 1.55 : 1.25);
         const delay = off.createDelay(1.0);
         delay.delayTime.value = 0.19;
         const echoGain = off.createGain();
@@ -2858,10 +2863,16 @@
         src.start(0);
         const rendered = await off.startRendering();
         const ch0 = rendered.getChannelData(0);
+        let peak = 0;
+        for (let i = 0; i < ch0.length; i++) {
+          const a = Math.abs(ch0[i]);
+          if (a > peak) peak = a;
+        }
+        const normScale = peak > 0.01 ? Math.min(1.6, 0.90 / peak) : 1.0;
         const pcmBytes = new Uint8Array(ch0.length * 2);
         const dv = new DataView(pcmBytes.buffer);
         for (let i = 0; i < ch0.length; i++) {
-          const s = Math.max(-1, Math.min(1, ch0[i]));
+          const s = Math.max(-1, Math.min(1, ch0[i] * normScale));
           dv.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
         }
         return wrapPcmToWav(pcmBytes, sr, 1, 16);
