@@ -1470,7 +1470,7 @@
         if (typeof applyPlayerVoiceEffect === 'function') {
           applyPlayerVoiceEffect(activePlayerStyle, false);
         }
-        els.btnDownload.href = url;
+        els.btnDownload.href = window.AndroidBridge ? '#' : url;
         els.btnDownload.download = filename || `khmer-ai-${Date.now()}.wav`;
 
         const { peaks, duration } = await computePeaks(wavBytes);
@@ -2502,6 +2502,14 @@
             els.audioPlayer.play().catch(() => {});
           }
         }
+        if (typeof lastWavBytes !== 'undefined' && lastWavBytes && typeof renderStyledWavBytes === 'function') {
+          const totalRate = Math.max(0.5, Math.min(2.0, (playerBaseSpeed || 1) * (activePlayerStyle.rate || 1)));
+          if (activePlayerStyle.id !== 'normal' || Math.abs(totalRate - 1) >= 0.01) {
+            setTimeout(() => {
+              renderStyledWavBytes(lastWavBytes, activePlayerStyle, playerBaseSpeed).catch(() => {});
+            }, 60);
+          }
+        }
       }
 
       els.audioPlayer.addEventListener('play', () => {
@@ -2781,12 +2789,14 @@
       // ---------- Android Native Bridge (Downloads + Clipboard + OTA Updater) ----------
       let lastWavBytes = null;
       let lastWavFilename = 'khmer-ai-voice.wav';
+      const styledWavCache = new Map();
 
       const origPresentAudio = presentAudio;
       presentAudio = async function (wavBytes, title, metaText, filename, targetSlot) {
-        lastWavBytes = wavBytes;
+        lastWavBytes = wavBytes instanceof Uint8Array ? wavBytes : new Uint8Array(wavBytes);
         lastWavFilename = filename || `khmer-ai-${Date.now()}.wav`;
-        return origPresentAudio(wavBytes, title, metaText, lastWavFilename, targetSlot);
+        styledWavCache.clear();
+        return origPresentAudio(lastWavBytes, title, metaText, lastWavFilename, targetSlot);
       };
 
       async function renderStyledWavBytes(rawWavBytes, styleObj, baseSpeed) {
@@ -2795,120 +2805,147 @@
         const isDefault = st.id === 'normal' && Math.abs(totalRate - 1) < 0.01;
         if (isDefault) return rawWavBytes;
 
-        const parsed = parseWavToFloatMono(rawWavBytes);
-        const sr = parsed.sampleRate || 24000;
-        let samples = parsed.samples;
-        let playbackRateInOff = 1.0;
-
-        if (st.preservePitch === false) {
-          playbackRateInOff = totalRate;
-        } else if (Math.abs(totalRate - 1) > 0.01 && typeof wsolaTimeStretch === 'function') {
-          samples = wsolaTimeStretch(samples, sr, totalRate);
+        const cacheKey = `${st.id}|${totalRate.toFixed(2)}`;
+        if (rawWavBytes === lastWavBytes && styledWavCache.has(cacheKey)) {
+          return styledWavCache.get(cacheKey);
         }
 
-        const tailSec = (st.echo || 0) > 0.01 ? 0.35 : 0.02;
-        const outSamplesLen = Math.max(1, Math.round(samples.length / playbackRateInOff) + Math.round(tailSec * sr));
-        const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-        if (!OfflineCtx) return rawWavBytes;
+        try {
+          const parsed = parseWavToFloatMono(rawWavBytes);
+          const sr = parsed.sampleRate || 24000;
+          let samples = parsed.samples;
+          let playbackRateInOff = 1.0;
 
-        const off = new OfflineCtx(1, outSamplesLen, sr);
-        const buf = off.createBuffer(1, samples.length, sr);
-        buf.getChannelData(0).set(samples);
+          if (st.preservePitch === false) {
+            playbackRateInOff = totalRate;
+          } else if (Math.abs(totalRate - 1) > 0.01 && typeof wsolaTimeStretch === 'function') {
+            samples = wsolaTimeStretch(samples, sr, totalRate);
+          }
 
-        const src = off.createBufferSource();
-        src.buffer = buf;
-        src.playbackRate.value = playbackRateInOff;
+          const tailSec = (st.echo || 0) > 0.01 ? 0.35 : 0.02;
+          const outSamplesLen = Math.max(1, Math.round(samples.length / playbackRateInOff) + Math.round(tailSec * sr));
+          const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+          if (!OfflineCtx) return rawWavBytes;
 
-        const low = off.createBiquadFilter();
-        low.type = 'lowshelf';
-        low.frequency.value = 180;
-        low.gain.value = st.low || 0;
+          const off = new OfflineCtx(1, outSamplesLen, sr);
+          const buf = off.createBuffer(1, samples.length, sr);
+          buf.getChannelData(0).set(samples);
 
-        const mid = off.createBiquadFilter();
-        mid.type = 'peaking';
-        mid.frequency.value = 2200;
-        mid.Q.value = 1.1;
-        mid.gain.value = st.mid || 0;
+          const src = off.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = playbackRateInOff;
 
-        const high = off.createBiquadFilter();
-        high.type = 'highshelf';
-        high.frequency.value = 5500;
-        high.gain.value = st.high || 0;
+          const low = off.createBiquadFilter();
+          low.type = 'lowshelf';
+          low.frequency.value = 180;
+          low.gain.value = st.low || 0;
 
-        const isNormal = st.id === 'normal';
-        const comp = off.createDynamicsCompressor();
-        comp.threshold.value = isNormal ? 0 : -10;
-        comp.knee.value = 12;
-        comp.ratio.value = isNormal ? 1 : (st.comp ? 3 : 1.2);
-        comp.attack.value = 0.005;
-        comp.release.value = 0.15;
+          const mid = off.createBiquadFilter();
+          mid.type = 'peaking';
+          mid.frequency.value = 2200;
+          mid.Q.value = 1.1;
+          mid.gain.value = st.mid || 0;
 
-        const dryGain = off.createGain();
-        dryGain.gain.value = isNormal ? 1.0 : (st.comp ? 1.55 : 1.25);
-        const delay = off.createDelay(1.0);
-        delay.delayTime.value = 0.19;
-        const echoGain = off.createGain();
-        echoGain.gain.value = st.echo || 0;
+          const high = off.createBiquadFilter();
+          high.type = 'highshelf';
+          high.frequency.value = 5500;
+          high.gain.value = st.high || 0;
 
-        src.connect(low);
-        low.connect(mid);
-        mid.connect(high);
-        high.connect(comp);
-        comp.connect(dryGain);
-        dryGain.connect(off.destination);
-        comp.connect(delay);
-        delay.connect(echoGain);
-        echoGain.connect(off.destination);
+          const isNormal = st.id === 'normal';
+          const comp = off.createDynamicsCompressor();
+          comp.threshold.value = isNormal ? 0 : -10;
+          comp.knee.value = 12;
+          comp.ratio.value = isNormal ? 1 : (st.comp ? 3 : 1.2);
+          comp.attack.value = 0.005;
+          comp.release.value = 0.15;
 
-        src.start(0);
-        const rendered = await off.startRendering();
-        const ch0 = rendered.getChannelData(0);
-        let peak = 0;
-        for (let i = 0; i < ch0.length; i++) {
-          const a = Math.abs(ch0[i]);
-          if (a > peak) peak = a;
+          const dryGain = off.createGain();
+          dryGain.gain.value = isNormal ? 1.0 : (st.comp ? 1.55 : 1.25);
+          const delay = off.createDelay(1.0);
+          delay.delayTime.value = 0.19;
+          const echoGain = off.createGain();
+          echoGain.gain.value = st.echo || 0;
+
+          src.connect(low);
+          low.connect(mid);
+          mid.connect(high);
+          high.connect(comp);
+          comp.connect(dryGain);
+          dryGain.connect(off.destination);
+          comp.connect(delay);
+          delay.connect(echoGain);
+          echoGain.connect(off.destination);
+
+          src.start(0);
+          const rendered = await Promise.race([
+            off.startRendering(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))
+          ]);
+          const ch0 = rendered.getChannelData(0);
+          let peak = 0;
+          for (let i = 0; i < ch0.length; i++) {
+            const a = Math.abs(ch0[i]);
+            if (a > peak) peak = a;
+          }
+          const normScale = peak > 0.01 ? Math.min(1.6, 0.90 / peak) : 1.0;
+          const pcmBytes = new Uint8Array(ch0.length * 2);
+          const dv = new DataView(pcmBytes.buffer);
+          for (let i = 0; i < ch0.length; i++) {
+            const s = Math.max(-1, Math.min(1, ch0[i] * normScale));
+            dv.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          }
+          const outWav = wrapPcmToWav(pcmBytes, sr, 1, 16);
+          if (rawWavBytes === lastWavBytes) styledWavCache.set(cacheKey, outWav);
+          return outWav;
+        } catch (_) {
+          return rawWavBytes;
         }
-        const normScale = peak > 0.01 ? Math.min(1.6, 0.90 / peak) : 1.0;
-        const pcmBytes = new Uint8Array(ch0.length * 2);
-        const dv = new DataView(pcmBytes.buffer);
-        for (let i = 0; i < ch0.length; i++) {
-          const s = Math.max(-1, Math.min(1, ch0[i] * normScale));
-          dv.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      }
+
+      function triggerWavSave(bytes, outName) {
+        if (window.AndroidBridge && typeof window.AndroidBridge.saveBase64File === 'function') {
+          const b64 = uint8ToBase64(bytes);
+          window.AndroidBridge.saveBase64File(b64, outName, 'audio/wav');
+          return;
         }
-        return wrapPcmToWav(pcmBytes, sr, 1, 16);
+        const blob = new Blob([bytes], { type: 'audio/wav' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = outName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
       }
 
       els.btnDownload.addEventListener('click', async (e) => {
-        if (!lastWavBytes) return;
-        const hasFx = activePlayerStyle && (activePlayerStyle.id !== 'normal' || Math.abs(playerBaseSpeed - 1) > 0.01);
-        if (!window.AndroidBridge && !hasFx) return;
-
         e.preventDefault();
+        if (!lastWavBytes) {
+          return showStatus('មិនទាន់មានសម្លេងសម្រាប់ទាញយកទេ។', 'warning');
+        }
+        const st = activePlayerStyle || PLAYER_VOICE_STYLES[0];
+        const totalRate = Math.max(0.5, Math.min(2.0, (playerBaseSpeed || 1) * (st.rate || 1)));
+        const hasFx = st.id !== 'normal' || Math.abs(totalRate - 1) >= 0.01;
+        const baseName = lastWavFilename || `khmer-ai-${Date.now()}.wav`;
+        const outName = hasFx ? baseName.replace(/\.wav$/i, '') + `-${st.id}.wav` : baseName;
+
         try {
-          let outBytes = lastWavBytes;
-          let outName = lastWavFilename || `khmer-ai-${Date.now()}.wav`;
-          if (hasFx) {
-            showStatus(`កំពុងបញ្ចូល Style «${activePlayerStyle.label}» ទៅក្នុង WAV...`, 'info');
-            outBytes = await renderStyledWavBytes(lastWavBytes, activePlayerStyle, playerBaseSpeed);
-            outName = outName.replace(/\.wav$/i, '') + `-${activePlayerStyle.id}.wav`;
+          if (!hasFx) {
+            triggerWavSave(lastWavBytes, outName);
+            showStatus('កំពុងរក្សាទុក WAV...', 'success');
+            return;
           }
-          if (window.AndroidBridge) {
-            const b64 = uint8ToBase64(outBytes);
-            window.AndroidBridge.saveBase64File(b64, outName, 'audio/wav');
-          } else {
-            const blob = new Blob([outBytes], { type: 'audio/wav' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = outName;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
+          const cacheKey = `${st.id}|${totalRate.toFixed(2)}`;
+          if (styledWavCache.has(cacheKey)) {
+            triggerWavSave(styledWavCache.get(cacheKey), outName);
+            showStatus(`បានទាញយក WAV ភ្ជាប់ Style «${st.label}» រួចរាល់!`, 'success');
+            return;
           }
-          if (hasFx) {
-            showStatus(`បានទាញយក WAV ភ្ជាប់ Style «${activePlayerStyle.label}» រួចរាល់!`, 'success');
-          }
+          showStatus(`កំពុងបញ្ចូល Style «${st.label}» ទៅក្នុង WAV...`, 'info');
+          const outBytes = await renderStyledWavBytes(lastWavBytes, st, playerBaseSpeed);
+          triggerWavSave(outBytes, outName);
+          showStatus(`បានទាញយក WAV ភ្ជាប់ Style «${st.label}» រួចរាល់!`, 'success');
         } catch (err) {
           showStatus('មិនអាចរក្សាទុក WAV បានទេ៖ ' + err.message, 'error');
         }
