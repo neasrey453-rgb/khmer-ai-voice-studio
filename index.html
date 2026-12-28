@@ -2500,14 +2500,6 @@
             els.audioPlayer.play().catch(() => {});
           }
         }
-        if (typeof lastWavBytes !== 'undefined' && lastWavBytes && typeof renderStyledWavBytes === 'function') {
-          const totalRate = Math.max(0.5, Math.min(2.0, (playerBaseSpeed || 1) * (activePlayerStyle.rate || 1)));
-          if (activePlayerStyle.id !== 'normal' || Math.abs(totalRate - 1) >= 0.01) {
-            setTimeout(() => {
-              renderStyledWavBytes(lastWavBytes, activePlayerStyle, playerBaseSpeed).catch(() => {});
-            }, 60);
-          }
-        }
       }
 
       els.audioPlayer.addEventListener('play', () => {
@@ -2797,7 +2789,56 @@
         return origPresentAudio(lastWavBytes, title, metaText, lastWavFilename, targetSlot);
       };
 
-      async function renderStyledWavBytes(rawWavBytes, styleObj, baseSpeed) {
+      function applyBiquadInPlace(samples, b0, b1, b2, a1, a2) {
+        let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        for (let i = 0; i < samples.length; i++) {
+          const x0 = samples[i];
+          const y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+          x2 = x1; x1 = x0;
+          y2 = y1; y1 = y0;
+          samples[i] = y0;
+        }
+      }
+
+      function applyShelfOrPeakBiquad(samples, sr, type, freq, gainDb, Q) {
+        if (!gainDb || Math.abs(gainDb) < 0.05) return;
+        const A = Math.pow(10, gainDb / 40);
+        const w0 = 2 * Math.PI * Math.min(freq, sr * 0.45) / sr;
+        const cosW = Math.cos(w0);
+        const sinW = Math.sin(w0);
+        let b0, b1, b2, a0, a1, a2;
+
+        if (type === 'lowshelf') {
+          const alpha = (sinW / 2) * Math.SQRT2;
+          const sq = 2 * Math.sqrt(A) * alpha;
+          b0 = A * ((A + 1) - (A - 1) * cosW + sq);
+          b1 = 2 * A * ((A - 1) - (A + 1) * cosW);
+          b2 = A * ((A + 1) - (A - 1) * cosW - sq);
+          a0 = (A + 1) + (A - 1) * cosW + sq;
+          a1 = -2 * ((A - 1) + (A + 1) * cosW);
+          a2 = (A + 1) + (A - 1) * cosW - sq;
+        } else if (type === 'highshelf') {
+          const alpha = (sinW / 2) * Math.SQRT2;
+          const sq = 2 * Math.sqrt(A) * alpha;
+          b0 = A * ((A + 1) + (A - 1) * cosW + sq);
+          b1 = -2 * A * ((A - 1) + (A + 1) * cosW);
+          b2 = A * ((A + 1) + (A - 1) * cosW - sq);
+          a0 = (A + 1) - (A - 1) * cosW + sq;
+          a1 = 2 * ((A - 1) - (A + 1) * cosW);
+          a2 = (A + 1) - (A - 1) * cosW - sq;
+        } else {
+          const alpha = sinW / (2 * (Q || 1.1));
+          b0 = 1 + alpha * A;
+          b1 = -2 * cosW;
+          b2 = 1 - alpha * A;
+          a0 = 1 + alpha / A;
+          a1 = -2 * cosW;
+          a2 = 1 - alpha / A;
+        }
+        applyBiquadInPlace(samples, b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0);
+      }
+
+      function processStyledWavSync(rawWavBytes, styleObj, baseSpeed) {
         const st = styleObj || PLAYER_VOICE_STYLES[0];
         const totalRate = Math.max(0.5, Math.min(2.0, (baseSpeed || 1) * (st.rate || 1)));
         const isDefault = st.id === 'normal' && Math.abs(totalRate - 1) < 0.01;
@@ -2808,96 +2849,68 @@
           return styledWavCache.get(cacheKey);
         }
 
-        try {
-          const parsed = parseWavToFloatMono(rawWavBytes);
-          const sr = parsed.sampleRate || 24000;
-          let samples = parsed.samples;
-          let playbackRateInOff = 1.0;
+        const parsed = parseWavToFloatMono(rawWavBytes);
+        const sr = parsed.sampleRate || 24000;
+        let samples = new Float32Array(parsed.samples);
 
+        if (Math.abs(totalRate - 1) > 0.01) {
           if (st.preservePitch === false) {
-            playbackRateInOff = totalRate;
-          } else if (Math.abs(totalRate - 1) > 0.01 && typeof wsolaTimeStretch === 'function') {
+            const outLen = Math.max(1, Math.round(samples.length / totalRate));
+            const resampled = new Float32Array(outLen);
+            for (let i = 0; i < outLen; i++) {
+              const pos = i * totalRate;
+              const idx = Math.floor(pos);
+              const frac = pos - idx;
+              const s0 = samples[idx] || 0;
+              const s1 = samples[Math.min(samples.length - 1, idx + 1)] || 0;
+              resampled[i] = s0 + (s1 - s0) * frac;
+            }
+            samples = resampled;
+          } else if (typeof wsolaTimeStretch === 'function') {
             samples = wsolaTimeStretch(samples, sr, totalRate);
           }
-
-          const tailSec = (st.echo || 0) > 0.01 ? 0.35 : 0.02;
-          const outSamplesLen = Math.max(1, Math.round(samples.length / playbackRateInOff) + Math.round(tailSec * sr));
-          const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-          if (!OfflineCtx) return rawWavBytes;
-
-          const off = new OfflineCtx(1, outSamplesLen, sr);
-          const buf = off.createBuffer(1, samples.length, sr);
-          buf.getChannelData(0).set(samples);
-
-          const src = off.createBufferSource();
-          src.buffer = buf;
-          src.playbackRate.value = playbackRateInOff;
-
-          const low = off.createBiquadFilter();
-          low.type = 'lowshelf';
-          low.frequency.value = 180;
-          low.gain.value = st.low || 0;
-
-          const mid = off.createBiquadFilter();
-          mid.type = 'peaking';
-          mid.frequency.value = 2200;
-          mid.Q.value = 1.1;
-          mid.gain.value = st.mid || 0;
-
-          const high = off.createBiquadFilter();
-          high.type = 'highshelf';
-          high.frequency.value = 5500;
-          high.gain.value = st.high || 0;
-
-          const isNormal = st.id === 'normal';
-          const comp = off.createDynamicsCompressor();
-          comp.threshold.value = isNormal ? 0 : -10;
-          comp.knee.value = 12;
-          comp.ratio.value = isNormal ? 1 : (st.comp ? 3 : 1.2);
-          comp.attack.value = 0.005;
-          comp.release.value = 0.15;
-
-          const dryGain = off.createGain();
-          dryGain.gain.value = isNormal ? 1.0 : (st.comp ? 1.55 : 1.25);
-          const delay = off.createDelay(1.0);
-          delay.delayTime.value = 0.19;
-          const echoGain = off.createGain();
-          echoGain.gain.value = st.echo || 0;
-
-          src.connect(low);
-          low.connect(mid);
-          mid.connect(high);
-          high.connect(comp);
-          comp.connect(dryGain);
-          dryGain.connect(off.destination);
-          comp.connect(delay);
-          delay.connect(echoGain);
-          echoGain.connect(off.destination);
-
-          src.start(0);
-          const rendered = await Promise.race([
-            off.startRendering(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))
-          ]);
-          const ch0 = rendered.getChannelData(0);
-          let peak = 0;
-          for (let i = 0; i < ch0.length; i++) {
-            const a = Math.abs(ch0[i]);
-            if (a > peak) peak = a;
-          }
-          const normScale = peak > 0.01 ? Math.min(1.6, 0.90 / peak) : 1.0;
-          const pcmBytes = new Uint8Array(ch0.length * 2);
-          const dv = new DataView(pcmBytes.buffer);
-          for (let i = 0; i < ch0.length; i++) {
-            const s = Math.max(-1, Math.min(1, ch0[i] * normScale));
-            dv.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-          }
-          const outWav = wrapPcmToWav(pcmBytes, sr, 1, 16);
-          if (rawWavBytes === lastWavBytes) styledWavCache.set(cacheKey, outWav);
-          return outWav;
-        } catch (_) {
-          return rawWavBytes;
         }
+
+        // 3-band EQ
+        applyShelfOrPeakBiquad(samples, sr, 'lowshelf', 180, st.low || 0, 0.7);
+        applyShelfOrPeakBiquad(samples, sr, 'peaking', 2200, st.mid || 0, 1.1);
+        applyShelfOrPeakBiquad(samples, sr, 'highshelf', 5500, st.high || 0, 0.7);
+
+        // Echo / Delay
+        const echoGain = st.echo || 0;
+        const delaySamples = Math.round(0.19 * sr);
+        const tailSamples = echoGain > 0.01 ? Math.round(0.35 * sr) : 0;
+        const out = new Float32Array(samples.length + tailSamples);
+        const makeup = st.id === 'normal' ? 1.0 : (st.comp ? 1.45 : 1.2);
+        for (let i = 0; i < out.length; i++) {
+          const dry = i < samples.length ? samples[i] : 0;
+          const wet = (echoGain > 0.01 && i >= delaySamples && (i - delaySamples) < samples.length)
+            ? samples[i - delaySamples] * echoGain
+            : 0;
+          let v = (dry * makeup) + wet;
+          if (st.comp) {
+            // Soft-knee saturation/compression for punchy broadcast loudness
+            v = Math.tanh(v * 1.15) / Math.tanh(1.15);
+          }
+          out[i] = v;
+        }
+
+        // Peak normalize to 0.90
+        let peak = 0;
+        for (let i = 0; i < out.length; i++) {
+          const a = Math.abs(out[i]);
+          if (a > peak) peak = a;
+        }
+        const normScale = peak > 0.01 ? Math.min(1.6, 0.90 / peak) : 1.0;
+        const pcmBytes = new Uint8Array(out.length * 2);
+        const dv = new DataView(pcmBytes.buffer);
+        for (let i = 0; i < out.length; i++) {
+          const s = Math.max(-1, Math.min(1, out[i] * normScale));
+          dv.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        }
+        const outWav = wrapPcmToWav(pcmBytes, sr, 1, 16);
+        if (rawWavBytes === lastWavBytes) styledWavCache.set(cacheKey, outWav);
+        return outWav;
       }
 
       function triggerWavSave(bytes, outName) {
@@ -2917,7 +2930,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 5000);
       }
 
-      els.btnDownload.addEventListener('click', async (e) => {
+      els.btnDownload.addEventListener('click', (e) => {
         e.preventDefault();
         if (!lastWavBytes) {
           return showStatus('មិនទាន់មានសម្លេងសម្រាប់ទាញយកទេ។', 'warning');
@@ -2930,21 +2943,14 @@
         const outName = hasFx ? `${baseName}-${st.id}-${uniq}.wav` : `${baseName}-${uniq}.wav`;
 
         try {
-          if (!hasFx) {
-            triggerWavSave(lastWavBytes, outName);
-            showStatus('កំពុងរក្សាទុក WAV...', 'success');
-            return;
-          }
-          const cacheKey = `${st.id}|${totalRate.toFixed(2)}`;
-          if (styledWavCache.has(cacheKey)) {
-            triggerWavSave(styledWavCache.get(cacheKey), outName);
-            showStatus(`បានទាញយក WAV ភ្ជាប់ Style «${st.label}» រួចរាល់!`, 'success');
-            return;
-          }
-          showStatus(`កំពុងបញ្ចូល Style «${st.label}» ទៅក្នុង WAV...`, 'info');
-          const outBytes = await renderStyledWavBytes(lastWavBytes, st, playerBaseSpeed);
+          const outBytes = hasFx ? processStyledWavSync(lastWavBytes, st, playerBaseSpeed) : lastWavBytes;
           triggerWavSave(outBytes, outName);
-          showStatus(`បានទាញយក WAV ភ្ជាប់ Style «${st.label}» រួចរាល់!`, 'success');
+          showStatus(
+            hasFx
+              ? `បានទាញយក WAV ភ្ជាប់ Style «${st.label}» រួចរាល់!`
+              : 'បានទាញយក WAV រួចរាល់!',
+            'success'
+          );
         } catch (err) {
           showStatus('មិនអាចរក្សាទុក WAV បានទេ៖ ' + err.message, 'error');
         }
