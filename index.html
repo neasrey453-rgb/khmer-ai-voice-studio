@@ -2785,15 +2785,121 @@
         return origPresentAudio(wavBytes, title, metaText, lastWavFilename, targetSlot);
       };
 
-      els.btnDownload.addEventListener('click', (e) => {
-        if (window.AndroidBridge && lastWavBytes) {
-          e.preventDefault();
-          try {
-            const b64 = uint8ToBase64(lastWavBytes);
-            window.AndroidBridge.saveBase64File(b64, lastWavFilename, 'audio/wav');
-          } catch (err) {
-            showStatus('មិនអាចរក្សាទុក WAV បានទេ៖ ' + err.message, 'error');
+      async function renderStyledWavBytes(rawWavBytes, styleObj, baseSpeed) {
+        const st = styleObj || PLAYER_VOICE_STYLES[0];
+        const totalRate = Math.max(0.5, Math.min(2.0, (baseSpeed || 1) * (st.rate || 1)));
+        const isDefault = st.id === 'normal' && Math.abs(totalRate - 1) < 0.01;
+        if (isDefault) return rawWavBytes;
+
+        const parsed = parseWavToFloatMono(rawWavBytes);
+        const sr = parsed.sampleRate || 24000;
+        let samples = parsed.samples;
+        let playbackRateInOff = 1.0;
+
+        if (st.preservePitch === false) {
+          playbackRateInOff = totalRate;
+        } else if (Math.abs(totalRate - 1) > 0.01 && typeof wsolaTimeStretch === 'function') {
+          samples = wsolaTimeStretch(samples, sr, totalRate);
+        }
+
+        const tailSec = (st.echo || 0) > 0.01 ? 0.35 : 0.02;
+        const outSamplesLen = Math.max(1, Math.round(samples.length / playbackRateInOff) + Math.round(tailSec * sr));
+        const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!OfflineCtx) return rawWavBytes;
+
+        const off = new OfflineCtx(1, outSamplesLen, sr);
+        const buf = off.createBuffer(1, samples.length, sr);
+        buf.getChannelData(0).set(samples);
+
+        const src = off.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.value = playbackRateInOff;
+
+        const low = off.createBiquadFilter();
+        low.type = 'lowshelf';
+        low.frequency.value = 180;
+        low.gain.value = st.low || 0;
+
+        const mid = off.createBiquadFilter();
+        mid.type = 'peaking';
+        mid.frequency.value = 2200;
+        mid.Q.value = 1.1;
+        mid.gain.value = st.mid || 0;
+
+        const high = off.createBiquadFilter();
+        high.type = 'highshelf';
+        high.frequency.value = 5500;
+        high.gain.value = st.high || 0;
+
+        const comp = off.createDynamicsCompressor();
+        comp.threshold.value = -20;
+        comp.knee.value = 20;
+        comp.ratio.value = st.comp ? 5 : 1.2;
+        comp.attack.value = 0.005;
+        comp.release.value = 0.15;
+
+        const dryGain = off.createGain();
+        dryGain.gain.value = 1;
+        const delay = off.createDelay(1.0);
+        delay.delayTime.value = 0.19;
+        const echoGain = off.createGain();
+        echoGain.gain.value = st.echo || 0;
+
+        src.connect(low);
+        low.connect(mid);
+        mid.connect(high);
+        high.connect(comp);
+        comp.connect(dryGain);
+        dryGain.connect(off.destination);
+        comp.connect(delay);
+        delay.connect(echoGain);
+        echoGain.connect(off.destination);
+
+        src.start(0);
+        const rendered = await off.startRendering();
+        const ch0 = rendered.getChannelData(0);
+        const pcmBytes = new Uint8Array(ch0.length * 2);
+        const dv = new DataView(pcmBytes.buffer);
+        for (let i = 0; i < ch0.length; i++) {
+          const s = Math.max(-1, Math.min(1, ch0[i]));
+          dv.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        }
+        return wrapPcmToWav(pcmBytes, sr, 1, 16);
+      }
+
+      els.btnDownload.addEventListener('click', async (e) => {
+        if (!lastWavBytes) return;
+        const hasFx = activePlayerStyle && (activePlayerStyle.id !== 'normal' || Math.abs(playerBaseSpeed - 1) > 0.01);
+        if (!window.AndroidBridge && !hasFx) return;
+
+        e.preventDefault();
+        try {
+          let outBytes = lastWavBytes;
+          let outName = lastWavFilename || `khmer-ai-${Date.now()}.wav`;
+          if (hasFx) {
+            showStatus(`កំពុងបញ្ចូល Style «${activePlayerStyle.label}» ទៅក្នុង WAV...`, 'info');
+            outBytes = await renderStyledWavBytes(lastWavBytes, activePlayerStyle, playerBaseSpeed);
+            outName = outName.replace(/\.wav$/i, '') + `-${activePlayerStyle.id}.wav`;
           }
+          if (window.AndroidBridge) {
+            const b64 = uint8ToBase64(outBytes);
+            window.AndroidBridge.saveBase64File(b64, outName, 'audio/wav');
+          } else {
+            const blob = new Blob([outBytes], { type: 'audio/wav' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = outName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+          }
+          if (hasFx) {
+            showStatus(`បានទាញយក WAV ភ្ជាប់ Style «${activePlayerStyle.label}» រួចរាល់!`, 'success');
+          }
+        } catch (err) {
+          showStatus('មិនអាចរក្សាទុក WAV បានទេ៖ ' + err.message, 'error');
         }
       });
 
