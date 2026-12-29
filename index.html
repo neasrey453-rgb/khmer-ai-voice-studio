@@ -243,7 +243,7 @@
         </label>
         <div class="flex flex-wrap gap-1.5" id="styleChips"></div>
         <input id="styleInput" type="text"
-          value="native Cambodian Phnom Penh speaker, authentic Khmer accent, natural Khmer tone and rhythm, crisp pronunciation, warm conversational delivery"
+          value="native Cambodian Phnom Penh speaker, 100% authentic Khmer accent, loud and crystal-clear Khmer pronunciation, zero foreign accent, natural Khmer tone and rhythm, warm studio voice projection"
           placeholder="ឬសរសេរស្ទីលផ្ទាល់ខ្លួន (ឧ. កក់ក្តៅ, រន្ធត់, ព័ត៌មាន)..."
           class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] px-3 py-2 text-xs outline-none focus:border-[var(--primary)]" />
       </div>
@@ -1024,8 +1024,10 @@
       const TAGS_LEGACY = ['[pause=0.5]', '[laughs]', '[sighs]', '[whispers]', '[excited]', '[slowly]'];
 
       const STYLE_PRESETS = [
-        { label: '🇰🇭 តុងខ្មែរដើម (ធម្មជាតិ)', value: 'native Cambodian Phnom Penh speaker, authentic Khmer accent, natural Khmer tone and rhythm, crisp pronunciation, warm conversational delivery' },
-        { label: '🇰🇭 រួសរាយ & កក់ក្តៅ', value: 'native Cambodian Phnom Penh speaker, warm, friendly, natural Khmer intonation, clear pronunciation' },
+        { label: '🇰🇭 តុងខ្មែរដើម (ធម្មជាតិ & ច្បាស់)', value: 'native Cambodian Phnom Penh speaker, 100% authentic Khmer accent, loud and crystal-clear Khmer pronunciation, zero foreign accent, natural Khmer tone and rhythm, warm studio voice projection' },
+        { label: '🇰🇭 អ្នកអធិប្បាយ VDO អាជីព (ច្បាស់ & ឮ)', value: 'professional native Cambodian Phnom Penh video narrator and voiceover artist, loud and crystal-clear Khmer pronunciation with 100% authentic native Khmer accent, distinct consonant and vowel articulation, confident engaging studio projection, natural human breath, smooth pacing and clean sentence endings' },
+        { label: '🇰🇭 អានអត្ថបទ / ស្គ្រីប (តុងខ្មែរដើម ១០០%)', value: '100% authentic native Cambodian Phnom Penh speaker reading an article or video script, loud and crystal-clear Khmer diction, zero foreign accent, natural Khmer tone and rhythm, warm confident studio voice, expressive pauses' },
+        { label: '🇰🇭 រួសរាយ & កក់ក្តៅ', value: 'native Cambodian Phnom Penh speaker, warm, friendly, natural Khmer intonation, loud and clear pronunciation' },
         { label: '🇰🇭 អ្នកអានព័ត៌មាន', value: 'authoritative native Cambodian news anchor from Phnom Penh, crisp Khmer diction, steady broadcast cadence, clean endings' },
         { label: '🇰🇭 និទានរឿង / សង្ខេប', value: 'expressive native Cambodian storyteller, authentic Khmer rhythm, engaging tone, clear articulation, gentle pacing' },
         { label: '🇰🇭 និទានរឿងព្រេងខ្មែរ (អាជីព)', value: 'professional native Cambodian Phnom Penh folktale storyteller, authentic Khmer accent and classic rhythmic cadence, warm, rich, soothing yet deeply engaging human voice, natural breath and expressive pauses, crisp Khmer pronunciation' },
@@ -2007,10 +2009,10 @@
         const nativeOn = !$('studioNativeKhmerToggle') || $('studioNativeKhmerToggle').checked;
         if (!nativeOn) return s;
         if (!s) {
-          return 'native Cambodian Phnom Penh speaker, authentic Khmer accent, natural Khmer tone and rhythm, crisp pronunciation';
+          return 'native Cambodian Phnom Penh speaker, 100% authentic Khmer accent, loud and crystal-clear Khmer pronunciation, zero foreign accent, natural Khmer tone and rhythm, studio voice projection';
         }
         if (/khmer|cambodian|phnom penh/i.test(s)) return s;
-        return `native Cambodian Phnom Penh speaker, authentic Khmer accent and pronunciation, ${s}`;
+        return `native Cambodian Phnom Penh speaker, 100% authentic Khmer accent, loud and crystal-clear Khmer pronunciation, zero foreign accent, ${s}`;
       }
 
       function addNaturalKhmerPauses(rawText) {
@@ -4459,7 +4461,9 @@
           srtConcSel.addEventListener('change', () => storage.set('km_tts_srt_concurrency', srtConcSel.value));
         }
         const SRT_STYLE_PRESETS = [
-          { label: 'តុងខ្មែរដើម', value: 'native Cambodian Phnom Penh speaker, natural Khmer accent and rhythm, clear pronunciation, clean endings' },
+          { label: 'តុងខ្មែរដើម (ច្បាស់ & ឮ)', value: 'native Cambodian Phnom Penh speaker, 100% authentic Khmer accent, loud and crystal-clear Khmer pronunciation, zero foreign accent, natural Khmer rhythm, clean endings' },
+          { label: 'អ្នកអធិប្បាយ VDO អាជីព', value: 'professional native Cambodian Phnom Penh video narrator and voiceover artist, loud and crystal-clear Khmer pronunciation with 100% authentic native Khmer accent, confident engaging studio projection, slightly brisk pace, clean endings' },
+          { label: 'អានអត្ថបទ (តុងខ្មែរដើម)', value: '100% authentic native Cambodian Phnom Penh speaker reading a video script, loud and crystal-clear Khmer diction, zero foreign accent, steady natural rhythm, clean endings' },
           { label: 'រឿងព្រេងខ្មែរ (អាជីព)', value: 'professional native Cambodian folktale storyteller, authentic Khmer accent and classic rhythmic cadence, warm, expressive and engaging, clean endings' },
           { label: 'រន្ធត់ អាថ៌កំបាំង (សង្ខេប)', value: 'native Cambodian Phnom Penh movie-recap narrator, authentic Khmer accent, mysterious, suspenseful, intriguing and gripping tone that makes listeners curious, slightly brisk pace, clean endings' },
           { label: 'ហិរញ្ញវត្ថុ & សន្សំលុយ', value: 'native Cambodian Phnom Penh personal-finance creator, authentic Khmer accent, practical, trustworthy, relatable and confident tone, slightly brisk pace, clean endings' },
